@@ -101,7 +101,7 @@ export function NoteMeta({
 
   return (
     <section
-      className="mx-auto w-full max-w-[90ch] px-4 pt-8 pb-0 sm:px-8 sm:pt-16"
+      className="mx-auto w-full max-w-[90ch] px-4 pt-8 pb-0 sm:px-8 sm:pt-10"
       onClick={(event) => event.stopPropagation()}
     >
       <div className="flex items-start gap-4">
@@ -119,7 +119,7 @@ export function NoteMeta({
             onChange={(event) => update({ description: event.target.value })}
             placeholder="One sentence that helps people and agents decide whether to open this concept."
             rows={2}
-            className="text-muted-foreground mt-4 min-h-8 w-full resize-none bg-transparent p-0 text-base leading-relaxed outline-none"
+            className="text-muted-foreground mt-2 block min-h-7 max-h-40 w-full resize-none [field-sizing:content] bg-transparent p-0 text-base leading-relaxed outline-none"
           />
           <div className="mt-3">
             <TagEditor tags={metadata.tags} onChange={(tags) => update({ tags })} />
@@ -139,7 +139,7 @@ export function NoteMeta({
             type="button"
             onClick={() => setExpanded((value) => !value)}
             aria-expanded={expanded}
-            className="text-muted-foreground hover:text-foreground mt-3 flex h-7 items-center gap-1 text-xs"
+            className="text-muted-foreground hover:text-foreground mt-2 flex h-7 items-center gap-1 text-xs"
           >
             Details
             <ChevronDown className={cn('size-3 transition-transform', expanded && 'rotate-180')} />

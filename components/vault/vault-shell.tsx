@@ -215,11 +215,20 @@ export function VaultShell({ initialPath }: VaultShellProps) {
       return
     }
     let cancelled = false
-    void loadConceptCatalog(provider, entries).then((catalog) => {
+    let complete = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    void loadConceptCatalog(provider, entries, () => { complete = false }).then((catalog) => {
       if (cancelled) return
       setConceptCatalog(catalog)
+      // Reuse this exact snapshot. Never publish an index built from failed reads.
+      if (complete) {
+        timer = setTimeout(() => {
+          void rebuildBundleIndexes(provider, entries, Object.values(catalog))
+        }, 3_000)
+      }
     })
     return () => {
+      clearTimeout(timer)
       cancelled = true
     }
   }, [provider, entries, syncNonce])
@@ -231,8 +240,7 @@ export function VaultShell({ initialPath }: VaultShellProps) {
   // Gated on tab visibility so background tabs don't hammer the API.
   // GitHub: 30 s (each refresh walks the tree — one API call per folder).
   // Local: 10 s (FSAA reads are cheap and instant).
-  const isGitHub = status.state === 'ready' && status.providerType === 'github'
-  const pollMs = isGitHub ? 30_000 : 10_000
+  const pollMs = provider?.writesAreCommits ? 30_000 : 10_000
 
   useEffect(() => {
     const poll = setInterval(() => {
@@ -247,22 +255,6 @@ export function VaultShell({ initialPath }: VaultShellProps) {
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [refreshEntries, pollMs])
-
-  // ── Auto index ───────────────────────────────────────────────────────────
-  // Rebuild index.md whenever the file list changes. Debounced so rapid
-  // creates/deletes coalesce into one rebuild. index.md itself changing
-  // doesn't trigger a re-render (sameEntries ignores it once it's present).
-  const indexRebuildTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(() => {
-    if (!provider || entries.length === 0) return
-    if (indexRebuildTimer.current) clearTimeout(indexRebuildTimer.current)
-    indexRebuildTimer.current = setTimeout(() => {
-      void rebuildBundleIndexes(provider, entries)
-    }, 3_000)
-    return () => {
-      if (indexRebuildTimer.current) clearTimeout(indexRebuildTimer.current)
-    }
-  }, [provider, entries])
 
   const combinedEntries = useMemo(() => {
     const byPath = new Map(entries.map((entry) => [entry.path, entry]))
@@ -629,6 +621,7 @@ export function VaultShell({ initialPath }: VaultShellProps) {
         onLogChanged={() => void onSync()}
       />
       <SearchDialog
+        currentPath={selected}
         open={searchDialogOpen}
         onOpenChange={setSearchDialogOpen}
         conceptCatalog={searchableCatalog}

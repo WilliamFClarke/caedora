@@ -20,7 +20,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "screenshots": "node scripts/generate-product-screenshots.mjs",
+    "screenshots": "playwright test --config=playwright.screenshots.config.ts",
     "postinstall": "electron-builder install-app-deps",
     "test:desktop": "playwright test --config=playwright.desktop.config.ts",
     "test:unit": "npm test --workspace packages/caedora-mcp && playwright test --config=playwright.unit.config.ts",

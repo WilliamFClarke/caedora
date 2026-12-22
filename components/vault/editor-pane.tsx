@@ -214,11 +214,10 @@ export function EditorPane({
   const saveableContent = okfConformant ? candidateContent : null
 
   const { settings } = useSettings()
-  const isGitHub = provider.type === 'github'
   const autoSaveDisabled = settings.syncMode === 'manual'
   // GitHub: each writeFile IS a commit, so we throttle writes to syncIntervalMs.
   // Local: disk writes are cheap and stay at 1 s; only the git commit is throttled.
-  const writeDebounceMs = isGitHub ? settings.syncIntervalMs : 1_000
+  const writeDebounceMs = provider.writesAreCommits ? settings.syncIntervalMs : 1_000
   const commitDebounceMs = settings.syncIntervalMs
 
   const applyRemote = (content: string) => {

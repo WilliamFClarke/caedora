@@ -59,6 +59,10 @@ export interface WriteFileOptions {
 // The UI never needs to know which backend is active.
 
 export interface VaultProvider {
+  /** Optional connection details for external tools. Never include credentials. */
+  readonly directoryPath?: string
+  readonly githubRepository?: string
+  readonly requiresSnapshotExport?: boolean
   readonly type: 'local' | 'github' | 'browser'
   /** True when writeFile is already a commit (e.g. GitHub contents API). */
   readonly writesAreCommits: boolean

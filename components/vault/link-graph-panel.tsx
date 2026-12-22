@@ -48,8 +48,8 @@ export function LinkGraphPanel({
   }, [currentPath])
 
   const allConcepts = useMemo(
-    () => Object.values(conceptCatalog).sort((a, b) => a.title.localeCompare(b.title)),
-    [conceptCatalog]
+    () => open ? Object.values(conceptCatalog).sort((a, b) => a.title.localeCompare(b.title)) : [],
+    [conceptCatalog, open]
   )
   const selected = (selectedPath && conceptCatalog[selectedPath]) || (currentPath && conceptCatalog[currentPath]) || null
   const conceptTypes = useMemo(
@@ -63,7 +63,10 @@ export function LinkGraphPanel({
   )
 
   const outgoing = selected?.links.filter((link) => !link.external && link.targetPath) ?? []
-  const incoming = selected ? backlinksFor(selected.path, conceptCatalog) : []
+  const incoming = useMemo(
+    () => open && selected ? backlinksFor(selected.path, conceptCatalog) : [],
+    [open, selected, conceptCatalog]
+  )
 
   const startResize = (event: React.PointerEvent<HTMLDivElement>) => {
     event.preventDefault()
@@ -98,6 +101,7 @@ export function LinkGraphPanel({
         open ? 'translate-y-0' : 'pointer-events-none translate-y-[calc(100%+34px)]'
       )}
       style={{ height: height ?? '50%', bottom: STATUS_BAR_OFFSET }}
+      inert={!open}
       aria-hidden={!open}
     >
       <div
