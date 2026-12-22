@@ -240,8 +240,7 @@ export function VaultShell({ initialPath }: VaultShellProps) {
   // Gated on tab visibility so background tabs don't hammer the API.
   // GitHub: 30 s (each refresh walks the tree — one API call per folder).
   // Local: 10 s (FSAA reads are cheap and instant).
-  const isGitHub = status.state === 'ready' && status.providerType === 'github'
-  const pollMs = isGitHub ? 30_000 : 10_000
+  const pollMs = provider?.writesAreCommits ? 30_000 : 10_000
 
   useEffect(() => {
     const poll = setInterval(() => {

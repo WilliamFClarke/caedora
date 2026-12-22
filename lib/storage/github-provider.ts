@@ -73,6 +73,10 @@ export class GitHubProvider implements VaultProvider {
     return true
   }
 
+  get githubRepository(): string {
+    return this.owner + '/' + this.repo
+  }
+
   private get base() {
     return `${API}/repos/${this.owner}/${this.repo}`
   }
