@@ -35,6 +35,7 @@ interface GHContent {
   size: number
   sha: string
   content: string
+  encoding?: string
   patch?: string
 }
 
@@ -77,13 +78,21 @@ export class GitHubProvider implements VaultProvider {
   }
 
   async readFile(path: string, options?: ReadFileOptions): Promise<string> {
-    const res = await this.gh(`${this.base}/contents/${path}`, {
+    const res = await this.gh(`${this.base}/contents/${path.split('/').map(encodeURIComponent).join('/')}`, {
       // GitHub lets browsers cache contents for a minute, which would hide a
       // commit the file listing has already shown us.
       ...(options?.fresh ? { cache: 'no-store' as const } : {}),
     })
     if (!res.ok) throw new Error(`GitHub: failed to read ${path} (${res.status})`)
     const data = (await res.json()) as GHContent
+    if (Array.isArray(data)) throw new Error('Expected a file: ' + path)
+    // Large contents responses omit the body. Read the same revision by SHA.
+    if (data.encoding === 'none') {
+      const blob = await this.gh(`${this.base}/git/blobs/${data.sha}`)
+      if (!blob.ok) throw new Error('Could not load GitHub blob for ' + path)
+      data.content = (await blob.json()).content
+      if (!data.content) throw new Error('Missing GitHub blob content for ' + path)
+    }
     this.shaCache.set(path, data.sha)
     return decodeContent(data.content)
   }
@@ -129,7 +138,7 @@ export class GitHubProvider implements VaultProvider {
       content: btoa(unescape(encodeURIComponent(content))),
     }
     if (sha) body.sha = sha
-    return this.gh(`${this.base}/contents/${path}`, {
+    return this.gh(`${this.base}/contents/${path.split('/').map(encodeURIComponent).join('/')}`, {
       method: 'PUT',
       body: JSON.stringify(body),
     })
@@ -157,7 +166,7 @@ export class GitHubProvider implements VaultProvider {
         }
         throw err
       }
-      const res = await this.gh(`${this.base}/contents/${path}`, {
+      const res = await this.gh(`${this.base}/contents/${path.split('/').map(encodeURIComponent).join('/')}`, {
         method: 'DELETE',
         body: JSON.stringify({ message: `Delete ${path}`, sha }),
       })
@@ -225,7 +234,7 @@ export class GitHubProvider implements VaultProvider {
   }
 
   private async _fetchSha(path: string): Promise<string> {
-    const res = await this.gh(`${this.base}/contents/${path}`)
+    const res = await this.gh(`${this.base}/contents/${path.split('/').map(encodeURIComponent).join('/')}`)
     if (!res.ok) throw new Error(`GitHub: failed to get SHA for ${path} (${res.status})`)
     const data = (await res.json()) as GHContent
     this.shaCache.set(path, data.sha)
@@ -234,7 +243,7 @@ export class GitHubProvider implements VaultProvider {
 
   async listFiles(dir = ''): Promise<FileEntry[]> {
     const url = dir
-      ? `${this.base}/contents/${dir}`
+      ? `${this.base}/contents/${dir.split('/').map(encodeURIComponent).join('/')}`
       : `${this.base}/contents`
     const res = await this.gh(url)
     if (res.status === 404) {

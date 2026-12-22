@@ -281,6 +281,20 @@ describe('agent instructions', () => {
     assert.deepEqual((await agentInstructionsFor(provider)).map((file) => file.path), ['AGENTS.md'])
   })
 
+  it('loads only applicable Codex and Claude instructions once, root first', async () => {
+    const provider = vault({
+      'AGENTS.md': 'Root',
+      'work/CLAUDE.md': 'Work',
+      'other/CLAUDE.md': 'Other',
+    })
+    const reads: string[] = []
+    const read = provider.readFile.bind(provider)
+    provider.readFile = path => { reads.push(path); return read(path) }
+    const files = await agentInstructionsFor(provider, 'work/plan.md')
+    assert.deepEqual(files.map(file => file.text), ['Root', 'Work'])
+    assert.deepEqual(reads, ['AGENTS.md', 'work/CLAUDE.md'])
+  })
+
   it('serves them as resources and a prompt over MCP', async () => {
     const provider = vault({
       'AGENTS.md': '---\ntype: Agent Instructions\ntitle: Agent instructions\n---\n\nRoot rules.\n',

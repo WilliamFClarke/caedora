@@ -13,7 +13,7 @@ const execFileAsync = promisify(execFile)
  * installed.
  *
  * If the folder isn't a git repo, writes still succeed; commits become no-ops
- * (after logging a warning) so the MCP works on folders the user hasn't
+ * so the MCP works on folders the user hasn't
  * initialised yet.
  */
 export class LocalNodeProvider implements VaultProvider {
@@ -22,29 +22,36 @@ export class LocalNodeProvider implements VaultProvider {
 
   constructor(private readonly root: string) {}
 
-  private abs(rel: string): string {
-    if (path.isAbsolute(rel)) {
-      throw new Error(`Vault paths must be relative: received ${rel}`)
+  private async abs(rel: string, allowRoot = false): Promise<string> {
+    if (path.isAbsolute(rel) || (!rel && !allowRoot)) throw new Error('Expected a relative vault path.')
+    let current = path.resolve(this.root)
+    if (!rel) return current
+    for (const part of rel.split(/[\\/]/)) {
+      if (!part || part === '.' || part === '..' || part.toLowerCase() === '.git' || part.includes(':')) {
+        throw new Error('Invalid vault path: ' + rel)
+      }
+      current = path.join(current, part)
+      const stat = await fs.lstat(current).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== 'ENOENT') throw error
+        return null
+      })
+      if (stat?.isSymbolicLink()) throw new Error('Vault links are not supported: ' + rel)
     }
-    const resolved = path.resolve(this.root, rel)
-    if (!resolved.startsWith(path.resolve(this.root))) {
-      throw new Error(`Path escapes vault root: ${rel}`)
-    }
-    return resolved
+    return current
   }
 
   async readFile(rel: string): Promise<string> {
-    return fs.readFile(this.abs(rel), 'utf8')
+    return fs.readFile(await this.abs(rel), 'utf8')
   }
 
   async writeFile(rel: string, content: string): Promise<void> {
-    const full = this.abs(rel)
+    const full = await this.abs(rel)
     await fs.mkdir(path.dirname(full), { recursive: true })
     await fs.writeFile(full, content, 'utf8')
   }
 
   async listFiles(rel = ''): Promise<FileEntry[]> {
-    const dirAbs = this.abs(rel)
+    const dirAbs = await this.abs(rel, true)
     let entries: Array<{ name: string; isDirectory: () => boolean; isFile: () => boolean }>
     try {
       entries = await fs.readdir(dirAbs, { withFileTypes: true })
@@ -73,15 +80,16 @@ export class LocalNodeProvider implements VaultProvider {
   }
 
   async renamePath(from: string, to: string): Promise<void> {
-    const fromAbs = this.abs(from)
-    const toAbs = this.abs(to)
+    const fromAbs = await this.abs(from)
+    const toAbs = await this.abs(to)
     await fs.mkdir(path.dirname(toAbs), { recursive: true })
+    if (!(await fs.stat(fromAbs)).isFile()) throw new Error('Only files can be moved.')
     await fs.rename(fromAbs, toAbs)
   }
 
   async deletePath(rel: string): Promise<void> {
-    const full = this.abs(rel)
-    await fs.rm(full, { recursive: true, force: true })
+    const full = await this.abs(rel)
+    await fs.unlink(full)
   }
 
   async commit(message: string, paths: string[]): Promise<string> {
@@ -92,23 +100,22 @@ export class LocalNodeProvider implements VaultProvider {
     } catch {
       return ''
     }
-    if (paths.length > 0) {
-      await execFileAsync('git', ['add', '--', ...paths], { cwd: this.root })
-    } else {
-      await execFileAsync('git', ['add', '-A'], { cwd: this.root })
-    }
+    if (!paths.length) return ''
+    for (const file of paths) await this.abs(file)
+    const literal = paths.map(file => ':(literal)' + file)
+    await execFileAsync('git', ['add', '--', ...literal], { cwd: this.root })
     try {
       const { stdout } = await execFileAsync(
         'git',
-        ['commit', '-m', message, '--author', 'caedora-mcp <mcp@caedora>'],
+        ['commit', '--only', '-m', message, '--author', 'caedora-mcp <mcp@caedora>', '--', ...literal],
         { cwd: this.root }
       )
       const match = stdout.match(/\[[^\]]*\s([0-9a-f]{7,})\]/)
       return match ? match[1] : ''
     } catch (e: unknown) {
-      const stderr = (e as { stderr?: string }).stderr ?? ''
+      const { stdout, stderr } = e as { stdout?: string; stderr?: string }
       // Nothing to commit is not an error for our callers.
-      if (/nothing to commit/i.test(stderr)) return ''
+      if (/nothing to commit|no changes added to commit/i.test([stdout, stderr].join(' '))) return ''
       throw e
     }
   }

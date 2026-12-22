@@ -19,6 +19,7 @@ import {
   FolderInput,
   FolderOpen,
   Github,
+  ListFilter,
   ListTree,
   LogOut,
   Loader2,
@@ -48,7 +49,7 @@ import { getActiveVaultId, listVaults } from '@/lib/storage'
 import type { FileEntry, PersistedVaultState, VaultProvider } from '@/lib/types'
 import { isLockedPath } from '@/lib/vault-index'
 import type { OkfConceptSummary } from '@/lib/okf'
-import { conceptMatches } from '@/lib/search'
+import { conceptMatches, parseSearchQuery } from '@/lib/search'
 import { cn } from '@/lib/utils'
 import {
   isFolderHidden,
@@ -306,13 +307,14 @@ export function AppSidebar({
   const lowered = search.trim().toLowerCase()
   const matches = useMemo(() => {
     if (!lowered) return null
+    const query = parseSearchQuery(lowered)
     return new Set(
       entries
         .filter((entry) => {
           const concept = conceptCatalog[entry.path]
           return (
             entry.name.toLowerCase().includes(lowered) ||
-            (concept ? conceptMatches(concept, lowered) : false)
+            (concept ? conceptMatches(concept, query) : false)
           )
         })
         .map((entry) => entry.path)
@@ -376,12 +378,23 @@ export function AppSidebar({
             <ModeToggle />
           </div>
         </div>
+        <button
+          type="button"
+          aria-label="Search vault"
+          title="Search vault (Ctrl or ⌘ K)"
+          onClick={onOpenSearch}
+          className="border-sidebar-border bg-background text-muted-foreground hover:text-foreground hover:border-primary/40 focus-visible:ring-ring flex h-9 items-center gap-2 rounded-lg border px-2.5 text-sm shadow-xs transition-colors focus-visible:ring-2 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+        >
+          <Search className="size-4" />
+          <span className="group-data-[collapsible=icon]:hidden">Search vault</span>
+          <kbd className="ml-auto hidden text-[11px] md:inline group-data-[collapsible=icon]:hidden">Ctrl/⌘ K</kbd>
+        </button>
         <div className="flex items-center gap-1 px-0 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-2 group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:pt-1">
           <Button
             type="button"
             size="icon"
             variant="ghost"
-            className="size-8"
+            className="h-8 w-auto flex-1 justify-start gap-2 px-2 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:flex-none"
             title="New concept"
             aria-label="New concept"
             onClick={() =>
@@ -393,6 +406,7 @@ export function AppSidebar({
             }
           >
             <FilePlus className="size-4" />
+            <span className="text-xs group-data-[collapsible=icon]:hidden">New note</span>
           </Button>
           <Button
             type="button"
@@ -438,45 +452,29 @@ export function AppSidebar({
             size="icon"
             variant="ghost"
             className="size-8"
-            title="Search concepts"
-            aria-label="Search concepts"
+            title="Filter sidebar"
+            aria-label="Filter sidebar"
             aria-expanded={searchOpen}
             onClick={() => {
               if (sidebarState === 'collapsed') setSidebarOpen(true)
+              if (searchOpen) setSearch('')
               setSearchOpen((open) => !open)
             }}
           >
-            <Search className="size-4" />
+            <ListFilter className={cn('size-4', searchOpen && 'text-primary')} />
           </Button>
         </div>
-        <div
-          className={cn(
-            'grid transition-[grid-template-rows,opacity,transform] duration-200 ease-out group-data-[collapsible=icon]:hidden',
-            searchOpen ? 'grid-rows-[1fr] opacity-100 translate-y-0' : 'grid-rows-[0fr] opacity-0 -translate-y-1'
-          )}
-        >
-          <div className="min-h-0 overflow-hidden">
-            <div className="relative">
-              <Search className="text-muted-foreground absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
-              <Input
-                placeholder="Search concepts"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="h-8 pl-7 text-sm"
-                autoFocus={searchOpen}
-                tabIndex={searchOpen ? 0 : -1}
-              />
-            </div>
-            <button
-              type="button"
-              onClick={onOpenSearch}
-              tabIndex={searchOpen ? 0 : -1}
-              className="text-muted-foreground hover:text-foreground mt-1 px-1 text-left text-xs"
-            >
-              Search all note content (Ctrl/⌘ K)
-            </button>
-          </div>
-        </div>
+        {searchOpen && (
+          <Input
+            type="search"
+            aria-label="Filter notes in sidebar"
+            placeholder="Filter by title, #tag or text"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className="h-8 text-sm group-data-[collapsible=icon]:hidden"
+            autoFocus
+          />
+        )}
       </SidebarHeader>
 
       <SidebarContent className="group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:flex-1 group-data-[collapsible=icon]:overflow-hidden">
@@ -603,18 +601,6 @@ export function AppSidebar({
             onCloseAll={() => void closeAllVaults()}
             className="group-data-[collapsible=icon]:hidden"
           />
-          <div className="hidden">
-            <span
-              className="bg-good relative inline-flex size-1.5 rounded-full"
-              aria-hidden
-            >
-              <span className="bg-good absolute inline-flex size-full animate-ping rounded-full opacity-60" />
-            </span>
-            <FolderOpen className="text-muted-foreground size-3" />
-            <span className="text-muted-foreground truncate font-mono text-[10px]">
-              ...
-            </span>
-          </div>
           <div className="flex items-center gap-2 group-data-[collapsible=icon]:flex-col">
             {onSync && (
               <button

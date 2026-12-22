@@ -37,14 +37,38 @@ do not fail it. Both commands also take `--github owner/repo`.
 
 ## Connect an MCP client
 
-The server speaks stdio, so any MCP-aware client uses the same config block:
+In the vault sidebar choose **Connect external AI**. Pick Codex, Claude Code
+or Desktop and merge the generated configuration into your existing settings.
+Browser storage requires an unzipped **Export OKF folder** snapshot. Re-export
+to pick up later edits. A local folder or GitHub repository gives live access.
+
+The dialog defaults to the published 0.2.0 server. To use this checkout's tools,
+run `npm run build -w caedora-mcp` at the repository root. Expand **Use a local
+MCP build** and enter the absolute path to `packages/caedora-mcp/dist/cli.js`.
+This switches the command to Node. Restart your client after changing settings.
+
+For [Codex](https://developers.openai.com/codex/mcp/) add this to
+`~/.codex/config.toml` and substitute both paths.
+
+```toml
+[mcp_servers.caedora]
+command = "node"
+args = ["/absolute/path/to/caedora-mcp/dist/cli.js", "--bundle", "/absolute/path/to/vault", "--read-only"]
+```
+
+For [Claude Code](https://code.claude.com/docs/en/mcp) use a project
+`.mcp.json` file. Keep personal paths out of shared repositories.
+For a GitHub vault, use the dialog's GitHub configuration and supply
+`GITHUB_TOKEN` through the environment. Read-only mode limits this server's
+tools. Other client tools retain their own permissions. Retrieved text may
+reach your model provider. Only load agent instructions from trusted vaults.
 
 ```json
 {
   "mcpServers": {
     "caedora": {
-      "command": "npx",
-      "args": ["-y", "caedora-mcp", "--bundle", "/absolute/path/to/your-vault"]
+      "command": "node",
+      "args": ["/absolute/path/to/caedora-mcp/dist/cli.js", "--bundle", "/absolute/path/to/vault", "--read-only"]
     }
   }
 }
@@ -56,19 +80,25 @@ Config file locations:
   (macOS) / `%APPDATA%\Claude\claude_desktop_config.json` (Windows)
 - **Cursor** — `~/.cursor/mcp.json`
 - **Gemini CLI** — `~/.gemini/settings.json`
-- **Claude Code** — already has file tools; run `claude` from the vault folder, and
-  optionally add this server for indexed search, graph traversal, and conformant writes.
 
 ## Read tools
 
+For a short evidence trail, start with `search_concepts` using
+`{"query":"garden budget","mode":"all","limit":5}`. Follow up with
+`related_concepts` and open only the sources you intend to cite. Separate
+drafts from decisions and flag stale or conflicting evidence. Phrase matching
+is the default. Use an empty query with filters to browse metadata.
+
+
 - `list_concepts(folder?, type?)`
 - `read_concept(path)`
-- `search_concepts(query, tag?, type?, limit?)`
+- `search_concepts(query, mode?, folder?, tag?, type?, status?, trust?, stale?, limit?)`
 - `grep_concepts(regex, flags?, limit?)`
 - `list_tags()`
 - `list_types()`
 - `concepts_by_tag(tag)`
 - `concept_graph(path?)`
+- `related_concepts(path, limit?)` ranks links, backlinks and shared tags.
 - `lint_bundle(recordLint?)`
 - `read_dataset(path)` returns a Dataset's key, columns, `generated` stamp and
   typed rows.
@@ -81,7 +111,7 @@ Config file locations:
 - `create_concept(...)`
 - `update_concept(...)`
 - `rename_concept(from, to)`
-- `delete_concept(path)`
+- `delete_concept(path)` accepts a single non-reserved Markdown file.
 - `ingest_source(...)`
 - `rebuild_indexes()`
 - `record_query(summary, conceptPaths?)`
@@ -99,11 +129,9 @@ file alone.
 
 ## Agent instructions
 
-Each `AGENTS.md` in the vault is a resource at `caedora://agents/<path>`, such
+Each `AGENTS.md` or `CLAUDE.md` in the vault is a resource at `caedora://agents/<path>`, such
 as `caedora://agents/strategy/AGENTS.md`. The `agent_instructions` prompt takes
-an optional `path` and returns the root `AGENTS.md` followed by every folder
-`AGENTS.md` above that path, so an agent can load the rules that apply before
-it edits.
+an optional `path` and returns instructions from the root and applicable ancestor folders, root first.
 
 Every mutation preserves producer-defined YAML fields, records OKF v0.2
 `generated: { by, at }` provenance (pass `generatedBy` to name the agent),

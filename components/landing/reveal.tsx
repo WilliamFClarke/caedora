@@ -37,7 +37,7 @@ export function Reveal({ children, delay = 0, className }: RevealProps) {
           }
         }
       },
-      { threshold: 0.12, rootMargin: '0px 0px -8% 0px' }
+      { threshold: 0, rootMargin: '0px 0px 5% 0px' }
     )
     io.observe(node)
     return () => io.disconnect()
@@ -48,7 +48,7 @@ export function Reveal({ children, delay = 0, className }: RevealProps) {
       ref={ref}
       style={{ transitionDelay: visible ? `${delay}ms` : '0ms' }}
       className={cn(
-        'transition-all duration-[900ms] ease-out motion-reduce:translate-y-0 motion-reduce:opacity-100 motion-reduce:transition-none',
+        'transition-[opacity,translate] duration-700 ease-out motion-reduce:translate-y-0 motion-reduce:opacity-100 motion-reduce:transition-none',
         visible ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0',
         className
       )}

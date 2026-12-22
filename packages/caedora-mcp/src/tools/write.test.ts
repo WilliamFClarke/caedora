@@ -158,3 +158,28 @@ describe('source ingestion', () => {
     assert.match(provider.files.get('log.md')!, /\*\*Ingest\*\*/)
   })
 })
+
+it('reads each in-scope file once and ranks all terms across metadata and body', async () => {
+  const provider = new MemoryProvider()
+  provider.files.set('work/a.md', '---\ntype: Note\ntitle: Garden\nstatus: draft\n---\nPlant tomatoes')
+  provider.files.set('personal/b.md', 'Garden tomatoes')
+  const reads: string[] = []
+  const read = provider.readFile.bind(provider)
+  provider.readFile = path => { reads.push(path); return read(path) }
+  const hits = await searchConcepts(provider, {
+    query: 'garden tomatoes', mode: 'all', folder: '/work/', trust: 'unverified', status: 'draft',
+  })
+  assert.deepEqual(reads, ['work/a.md'])
+  assert.equal(hits[0].snippet, 'Plant tomatoes')
+  assert.equal((await searchConcepts(provider, { query: 'garden tomatoes', folder: 'work' })).length, 0)
+})
+
+it('keeps existing destinations and refuses bulk deletion', async () => {
+  const provider = new MemoryProvider()
+  provider.files.set('a.md', 'A')
+  provider.files.set('b.md', 'B')
+  await assert.rejects(renameConcept(provider, { from: 'a.md', to: 'b.md' }), /already exists/)
+  await assert.rejects(deleteConcept(provider, { path: 'projects' }))
+  assert.equal(provider.files.get('b.md'), 'B')
+  assert.equal(provider.commits.length, 0)
+})
