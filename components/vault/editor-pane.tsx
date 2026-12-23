@@ -24,6 +24,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import { useSettled } from '@/hooks/use-settled'
 import { useAutosave, type SyncStatus } from '@/lib/autosave'
 import {
   combine,
@@ -273,12 +274,14 @@ export function EditorPane({
   }, [path, version, checkRemote])
 
   const words = useMemo(() => countWords(liveBody ?? ''), [liveBody])
+  // Finding links parses the whole note, so wait for a pause in the typing.
+  const settledBody = useSettled(liveBody, `${path}:${bodyRevision}`, 300)
   const links = useMemo(
     () =>
-      path && liveBody !== null && !isReservedPath(path)
-        ? extractLinks(liveBody, path)
+      path && settledBody !== null && !isReservedPath(path)
+        ? extractLinks(settledBody, path)
         : [],
-    [liveBody, path]
+    [settledBody, path]
   )
   const backlinks = useMemo(
     () => (path ? backlinksFor(path, conceptCatalog) : []),
