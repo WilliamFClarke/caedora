@@ -212,7 +212,7 @@ function GeneralSettings() {
           </ItemActions>
         </Item>
         <Separator />
-        <Item className="flex-row items-center justify-between">
+        <Item className="flex-row items-center [&>[data-slot=item-actions]]:w-auto">
           <ItemContent>
             <ItemTitle>Auto-sync</ItemTitle>
             <ItemDescription>
@@ -251,7 +251,7 @@ function GeneralSettings() {
           </ItemActions>
         </Item>
         <Separator />
-        <Item className="flex-row items-center justify-between">
+        <Item className="flex-row items-center [&>[data-slot=item-actions]]:w-auto">
           <ItemContent>
             <ItemTitle>Search hidden folders</ItemTitle>
             <ItemDescription>
@@ -860,7 +860,7 @@ function AppearanceSettings() {
       {isDesktop && (
         <>
           <Separator />
-          <Item className="flex-row items-center justify-between">
+          <Item className="flex-row items-center [&>[data-slot=item-actions]]:w-auto">
             <ItemContent>
               <ItemTitle>Desktop transparency</ItemTitle>
               <ItemDescription>

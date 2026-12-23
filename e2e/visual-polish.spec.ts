@@ -80,6 +80,18 @@ test.describe('on a phone', () => {
     await expect(sheet.getByText('isa/portfolio.md')).toBeVisible()
     await expect(sheet.getByText(/words?$/)).toHaveCount(0)
   })
+
+  test('settings switches sit beside a readable description', async ({ page }) => {
+    await createBrowserVault(page, 'Pocket')
+    await page.getByRole('button', { name: 'Toggle Sidebar' }).first().click()
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    const text = page.getByText('Automatically save and commit changes while you type.')
+    await expect(text).toBeVisible()
+    const textBox = (await text.boundingBox())!
+    const switchBox = (await page.getByRole('switch', { name: 'Toggle auto-sync' }).boundingBox())!
+    expect(textBox.width).toBeGreaterThan(200)
+    expect(switchBox.x).toBeGreaterThanOrEqual(textBox.x + textBox.width)
+  })
 })
 
 test('desktop keeps the status bar and auto-sync is a switch', async ({ page }) => {
