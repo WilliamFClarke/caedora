@@ -175,7 +175,8 @@ export async function openGitHubVault(
   credentials: Record<string, unknown> = { githubAuth: 'pat', githubPat: 'test-token' }
 ) {
   await github.install(page)
-  await page.goto('/')
+  // Not the home page: that opens /vault as soon as it finds a saved vault, which can interrupt the goto below.
+  await page.goto('/download')
   await saveGitHubVault(page, github, credentials)
   await page.goto(`/vault/${path}`)
   await expect(page.getByRole('main')).toBeVisible({ timeout: 30_000 })
