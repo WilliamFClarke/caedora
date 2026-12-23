@@ -193,7 +193,7 @@ export async function seedLocalBundle(
     await provider.commit('Initialize OKF knowledge vault', seeded)
   }
   if (seeded.includes(WELCOME_PATH)) await pinInitial(WELCOME_PATH)
-  const entries = await listFilesRecursive(provider)
+  const entries = await provider.listTree()
   await rebuildBundleIndexes(provider, entries)
 }
 
@@ -207,7 +207,7 @@ export async function seedEmptyBundle(provider: VaultProvider): Promise<string[]
   }
   if (seeded.includes(WELCOME_PATH)) await pinInitial(WELCOME_PATH)
   if (seeded.length > 0) {
-    const entries = await listFilesRecursive(provider)
+    const entries = await provider.listTree()
     await rebuildBundleIndexes(provider, entries)
   }
   return seeded
@@ -249,26 +249,4 @@ async function fileExists(provider: VaultProvider, path: string): Promise<boolea
   } catch {
     return false
   }
-}
-
-async function listFilesRecursive(provider: VaultProvider) {
-  const entries: Array<{
-    path: string
-    name: string
-    type: 'file' | 'dir'
-    size?: number
-    lastModified?: number
-  }> = []
-  if (provider.type === 'local' || provider.type === 'browser') {
-    return provider.listFiles('')
-  }
-  const queue = ['']
-  while (queue.length > 0) {
-    const directory = queue.shift() ?? ''
-    for (const entry of await provider.listFiles(directory)) {
-      entries.push(entry)
-      if (entry.type === 'dir') queue.push(entry.path)
-    }
-  }
-  return entries
 }
