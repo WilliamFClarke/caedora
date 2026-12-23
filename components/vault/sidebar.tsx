@@ -779,7 +779,9 @@ function VaultSwitcher({
   className?: string
 }) {
   const activeVault = vaults.find((vault) => vault.id === activeVaultId) ?? vaults[0]
-  const label = activeVault ? vaultLabel(activeVault.state) : 'Vault'
+  const fullLabel = activeVault ? vaultLabel(activeVault.state) : 'Vault'
+  // The sidebar has room for the repository name; the owner is in the menu and the tooltip.
+  const label = activeVault?.state.type === 'github' ? activeVault.state.githubRepo : fullLabel
 
   return (
     <DropdownMenu>
@@ -791,10 +793,11 @@ function VaultSwitcher({
             className
           )}
           aria-label="Switch vault"
+          title={fullLabel}
         >
-          <span className="truncate font-medium">
-            {label}
+          <span className="flex min-w-0 items-center gap-2">
             {activeVault && <VaultKindInlineIcon state={activeVault.state} />}
+            <span className="truncate font-medium">{label}</span>
           </span>
           <ChevronsUpDown className="text-muted-foreground size-3.5 shrink-0" />
         </button>
@@ -823,7 +826,6 @@ function VaultSwitcher({
                 )}
                 <span className="min-w-0 flex-1 truncate">
                   {vaultLabel(vault.state)}
-                  <VaultKindInlineIcon state={vault.state} />
                 </span>
                 {isSwitching && <Loader2 className="size-3.5 animate-spin" />}
               </DropdownMenuItem>
@@ -868,7 +870,7 @@ function VaultKindInlineIcon({ state }: { state: PersistedVaultState }) {
     : state.type === 'browser'
       ? Database
       : FolderOpen
-  return <Icon className="text-muted-foreground ml-1.5 inline size-3.5 align-[-2px]" />
+  return <Icon className="text-muted-foreground size-4 shrink-0" />
 }
 
 // The context menu traps focus while open and hands it back to its trigger on
@@ -1584,7 +1586,7 @@ function containsMatch(node: TreeNodeT, matches: Set<string>): boolean {
 function ConceptIcon({ type }: { type?: string }) {
   const kind = type?.trim().toLowerCase()
   if (kind === 'dashboard') {
-    return <LayoutDashboard aria-label="Dashboard" className="text-chart-2" />
+    return <LayoutDashboard aria-label="Dashboard" className="text-chart-3" />
   }
   if (kind === 'dataset') {
     return <Sheet aria-label="Data file" className="text-chart-1" />

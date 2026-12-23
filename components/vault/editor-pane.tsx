@@ -2,17 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LoadingState } from '@/components/loading-state'
-import {
-  Check,
-  CircleAlert,
-  CircleCheck,
-  CircleDot,
-  CloudOff,
-  GitBranch,
-  Loader2,
-  Network,
-  TriangleAlert,
-} from 'lucide-react'
+import { TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Editor } from './editor'
 import dynamic from 'next/dynamic'
@@ -20,12 +10,8 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { isDatasetFrontmatter } from '@/lib/dataset'
 import { isDashboardFrontmatter } from '@/lib/dashboard/spec'
 import { NoteMeta } from './note-meta'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
-import { useAutosave, type SyncStatus } from '@/lib/autosave'
+import { NoteStatusButton, StatusBar, type NoteStatusProps } from './note-status'
+import { useAutosave } from '@/lib/autosave'
 import {
   combine,
   emptyFrontmatter,
@@ -40,12 +26,10 @@ import {
   extractLinks,
   isReservedPath,
   validateDocument,
-  type OkfIssue,
   type OkfConceptSummary,
 } from '@/lib/okf'
 import type { VaultProvider } from '@/lib/types'
 import { useSettings } from '@/lib/settings-context'
-import { cn } from '@/lib/utils'
 
 // Loaded on demand so recharts stays out of the editor bundle.
 const DashboardView = dynamic(
@@ -86,20 +70,6 @@ function countWords(markdown: string): number {
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
   const tokens = plain.trim().split(/\s+/).filter(Boolean)
   return tokens.length
-}
-
-function formatRelative(ts: number | null): string {
-  if (!ts) return 'just now'
-  const sec = Math.floor((Date.now() - ts) / 1000)
-  if (sec < 10) return 'just now'
-  if (sec < 60) return `${sec}s ago`
-  const min = Math.floor(sec / 60)
-  if (min < 60) return `${min} minute${min === 1 ? '' : 's'} ago`
-  const hr = Math.floor(min / 60)
-  if (hr < 24) return `${hr} hour${hr === 1 ? '' : 's'} ago`
-  const day = Math.floor(hr / 24)
-  if (day < 30) return `${day} day${day === 1 ? '' : 's'} ago`
-  return new Date(ts).toLocaleDateString()
 }
 
 export function EditorPane({
@@ -339,6 +309,20 @@ export function EditorPane({
     </ToggleGroup>
   ) : null
 
+  const noteStatus: NoteStatusProps = {
+    status,
+    path: displayPath,
+    branch,
+    words: showRendered ? null : words,
+    savedAt,
+    reserved,
+    okfIssues,
+    linkGraphOpen,
+    onToggleLinkGraph,
+  }
+  // Phones have no status bar; the same details sit behind one button by the title.
+  const statusButton = <NoteStatusButton {...noteStatus} />
+
   return (
     <div className="flex h-full min-w-0 flex-col">
       {conflict && (
@@ -359,6 +343,7 @@ export function EditorPane({
             refreshKey={`${syncNonce}:${catalogStamp(conceptCatalog)}`}
             versions={versions}
             viewToggle={viewToggle}
+            statusButton={statusButton}
             datasets={Object.values(conceptCatalog)
               .filter((concept) => concept.type.toLowerCase() === 'dataset')
               .map((concept) => ({ path: concept.path, title: concept.title }))
@@ -377,11 +362,12 @@ export function EditorPane({
             title={metadata.title || fallbackTitle}
             description={metadata.description}
             viewToggle={viewToggle}
+            statusButton={statusButton}
             onStartWorkout={onStartWorkout}
           />
         ) : (
         <Editor
-          toolbarActions={viewToggle}
+          toolbarActions={<>{viewToggle}{statusButton}</>}
           fileKey={loaded.path}
           contentRevision={bodyRevision}
           initialMarkdown={liveBody ?? loaded.body}
@@ -414,17 +400,7 @@ export function EditorPane({
         />
         )}
       </div>
-      <StatusBar
-        status={status}
-        path={displayPath}
-        branch={branch}
-        words={words}
-        savedAt={savedAt}
-        reserved={reserved}
-        okfIssues={okfIssues}
-        linkGraphOpen={linkGraphOpen}
-        onToggleLinkGraph={onToggleLinkGraph}
-      />
+      <StatusBar {...noteStatus} />
     </div>
   )
 }
@@ -435,184 +411,6 @@ function catalogStamp(catalog: Record<string, OkfConceptSummary>): string {
     .map((concept) => concept.lastChanged)
     .sort()
     .join('|')
-}
-
-function StatusBar({
-  status,
-  path,
-  branch,
-  words,
-  savedAt,
-  reserved,
-  okfIssues,
-  linkGraphOpen,
-  onToggleLinkGraph,
-}: {
-  status: SyncStatus
-  path: string
-  branch: string
-  words: number
-  savedAt: number | null
-  reserved: boolean
-  okfIssues: OkfIssue[]
-  linkGraphOpen: boolean
-  onToggleLinkGraph?: () => void
-}) {
-  const barRef = useRef<HTMLDivElement>(null)
-  const compactLevel = useCompactStatusBar(barRef)
-  const hideTime = compactLevel >= 2
-  const hideWords = compactLevel >= 1
-  const hidePath = compactLevel >= 3
-
-  return (
-    <div
-      ref={barRef}
-      className="border-border bg-sidebar text-muted-foreground relative z-40 flex min-w-0 items-center overflow-hidden border-t px-3 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] text-[11px] sm:px-4"
-    >
-      <div className="flex min-w-0 shrink-0 items-center gap-2 overflow-hidden sm:gap-3">
-        <SavedPill status={status} />
-        {!hideTime && (
-          <span className="font-mono text-[10px]">{formatRelative(savedAt)}</span>
-        )}
-      </div>
-      {!hidePath && (
-        <div className="flex min-w-0 flex-1 justify-center px-2 sm:px-4">
-          <span className="truncate font-mono text-[10px]">{path}</span>
-        </div>
-      )}
-      <div className="flex min-w-0 shrink items-center justify-end gap-2 overflow-hidden sm:gap-3">
-        <span className="flex min-w-0 items-center gap-1 font-mono text-[10px]">
-          <GitBranch className="size-3" />
-          <span className="truncate">{branch || '…'}</span>
-        </span>
-        {!hideWords && (
-          <>
-            <span className="text-border">·</span>
-            <span className="shrink-0 font-mono text-[10px]">{words} words</span>
-          </>
-        )}
-        {onToggleLinkGraph && (
-          <>
-            <span className="text-border">·</span>
-            <button
-              type="button"
-              onClick={onToggleLinkGraph}
-              aria-pressed={linkGraphOpen}
-              aria-label={linkGraphOpen ? 'Hide concept link map' : 'Open concept link map'}
-              className={cn(
-                'hover:bg-accent inline-flex h-6 shrink-0 items-center gap-1 rounded px-1.5 font-mono text-[10px] font-medium uppercase transition',
-                linkGraphOpen ? 'text-primary' : 'text-muted-foreground'
-              )}
-            >
-              <Network className="size-3" />
-              <span className={cn(compactLevel >= 2 && 'sr-only')}>
-                {linkGraphOpen ? 'Hide map' : 'Link map'}
-              </span>
-            </button>
-          </>
-        )}
-        <span className="text-border">·</span>
-        <OkfStatusIndicator reserved={reserved} issues={okfIssues} />
-      </div>
-    </div>
-  )
-}
-
-function OkfStatusIndicator({
-  reserved,
-  issues,
-}: {
-  reserved: boolean
-  issues: OkfIssue[]
-}) {
-  const errors = issues.filter((issue) => issue.severity === 'error')
-  const warnings = issues.filter((issue) => issue.severity === 'warning')
-  const conformant = errors.length === 0
-
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={conformant ? 'OKF compliant' : 'OKF not compliant'}
-          className={cn(
-            'hover:bg-accent inline-flex h-6 shrink-0 items-center gap-1 rounded px-1.5 font-mono text-[10px] font-medium uppercase transition',
-            conformant ? 'text-good' : 'text-destructive'
-          )}
-        >
-          {conformant ? (
-            <CircleCheck className="size-3" />
-          ) : (
-            <CircleAlert className="size-3" />
-          )}
-          OKF
-        </button>
-      </PopoverTrigger>
-      <PopoverContent side="top" align="end" className="w-80">
-        <div className="flex items-start gap-2">
-          {conformant ? (
-            <CircleCheck className="text-good mt-0.5 size-4 shrink-0" />
-          ) : (
-            <CircleAlert className="text-destructive mt-0.5 size-4 shrink-0" />
-          )}
-          <div className="min-w-0">
-            <p className="text-sm font-medium">
-              {conformant ? 'OKF v0.1 compliant' : 'Not OKF compliant'}
-            </p>
-            <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-              {reserved
-                ? 'This is a managed OKF document. Caedora regenerates indexes and maintains chronological logs.'
-                : conformant
-                  ? 'This concept has parseable YAML frontmatter and a non-empty type.'
-                  : 'Caedora will not save this concept until the blocking format errors are fixed.'}
-            </p>
-          </div>
-        </div>
-        {issues.length > 0 && (
-          <ul className="mt-3 space-y-2 border-t pt-3">
-            {[...errors, ...warnings].map((issue, index) => (
-              <li key={`${issue.code}-${index}`} className="text-xs leading-relaxed">
-                <span
-                  className={cn(
-                    'font-medium',
-                    issue.severity === 'error'
-                      ? 'text-destructive'
-                      : 'text-amber-600 dark:text-amber-400'
-                  )}
-                >
-                  {issue.severity === 'error' ? 'Error' : 'Warning'}:
-                </span>{' '}
-                <span className="text-muted-foreground">{issue.message}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </PopoverContent>
-    </Popover>
-  )
-}
-function useCompactStatusBar(ref: React.RefObject<HTMLDivElement | null>) {
-  const [level, setLevel] = useState(0)
-
-  useEffect(() => {
-    const element = ref.current
-    if (!element) return
-
-    const update = () => {
-      const width = element.getBoundingClientRect().width
-      if (width < 360) setLevel(3)
-      else if (width < 460) setLevel(2)
-      else if (width < 620) setLevel(1)
-      else setLevel(0)
-    }
-
-    update()
-    const observer = new ResizeObserver(update)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [ref])
-
-  return level
 }
 
 function ConflictBanner({
@@ -646,48 +444,5 @@ function ConflictBanner({
         </Button>
       </div>
     </div>
-  )
-}
-
-function SavedPill({ status }: { status: SyncStatus }) {
-  const base =
-    'flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide'
-  if (status === 'saving') {
-    return (
-      <span className={cn(base, 'border-border text-muted-foreground')}>
-        <Loader2 className="size-2.5 animate-spin" />
-        Saving
-      </span>
-    )
-  }
-  if (status === 'unsaved') {
-    return (
-      <span className={cn(base, 'border-amber-500/40 text-amber-600 dark:text-amber-400')}>
-        <CircleDot className="size-2.5" />
-        Unsaved
-      </span>
-    )
-  }
-  if (status === 'conflict') {
-    return (
-      <span className={cn(base, 'border-amber-500/40 text-amber-600 dark:text-amber-400')}>
-        <TriangleAlert className="size-2.5" />
-        Not saved
-      </span>
-    )
-  }
-  if (status === 'error') {
-    return (
-      <span className={cn(base, 'border-destructive/40 text-destructive')}>
-        <CloudOff className="size-2.5" />
-        Error
-      </span>
-    )
-  }
-  return (
-    <span className={cn(base, 'border-good/40 text-good')}>
-      <Check className="size-2.5" />
-      Saved
-    </span>
   )
 }

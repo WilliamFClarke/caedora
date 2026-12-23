@@ -83,10 +83,6 @@ export function SavedVaultList({
               {vaults.length ? `${vaults.length} saved on this device` : emptyDescription}
             </p>
           </div>
-          <VaultKindIcon
-            state={vaults.find((vault) => vault.id === activeVaultId)?.state}
-            className="size-4 shrink-0"
-          />
         </div>
 
         <div className="min-h-0 flex-1 md:overflow-y-auto px-2 pb-3 md:max-h-none md:px-3 md:pb-5">

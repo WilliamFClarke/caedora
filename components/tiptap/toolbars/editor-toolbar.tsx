@@ -45,7 +45,7 @@ export const EditorToolbar = ({ editor, actions }: { editor: Editor; actions?: R
   const collapseLevel = useToolbarCollapseLevel(toolsRowRef);
 
   return (
-    <div className="caedora-editor-toolbar sticky top-0 z-20 h-11 w-full min-w-0 border-b bg-card">
+    <div className="caedora-editor-toolbar sticky top-0 z-20 h-11 w-full min-w-0 border-b bg-background">
       <ToolbarProvider editor={editor}>
         <TooltipProvider>
           <div
@@ -242,7 +242,7 @@ function ResponsiveOverflowToolbar({ collapseLevel }: { collapseLevel: number })
           </span>
         </OverflowSection>
 
-        <OverflowSection label="Layout and color" hidden={collapseLevel < 2}>
+        <OverflowSection label="Layout and colour" hidden={collapseLevel < 2}>
           <span className={showAt(collapseLevel, 4)}><AlignmentTooolbar /></span>
           <span className={showAt(collapseLevel, 3)}><ImagePlaceholderToolbar /></span>
           <span className={showAt(collapseLevel, 2)}><ColorHighlightToolbar /></span>
