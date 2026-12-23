@@ -107,6 +107,11 @@ export class LocalGitProvider implements VaultProvider {
     return entries
   }
 
+  /** listFiles already returns every level. */
+  listTree(): Promise<FileEntry[]> {
+    return this.listFiles()
+  }
+
   private async _walk(dirPath: string, out: FileEntry[]): Promise<void> {
     const fsPath = dirPath ? `/${dirPath}` : '/'
     let names: string[]

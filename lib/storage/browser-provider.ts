@@ -111,6 +111,11 @@ export class BrowserBundleProvider implements VaultProvider {
     return [...out.values()].sort((a, b) => a.path.localeCompare(b.path))
   }
 
+  /** listFiles already returns every level. */
+  listTree(): Promise<FileEntry[]> {
+    return this.listFiles()
+  }
+
   async renamePath(from: string, to: string): Promise<void> {
     const cleanFrom = cleanPath(from)
     const cleanTo = cleanPath(to)

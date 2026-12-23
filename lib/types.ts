@@ -41,6 +41,11 @@ export interface DiffResult {
 export interface ReadFileOptions {
   /** Skip any HTTP cache, because the caller knows the file has just changed. */
   fresh?: boolean
+  /**
+   * The version the listing gave for this file. A provider whose versions
+   * name exact content may answer from cache instead of asking the server.
+   */
+  version?: string
 }
 
 export interface WriteFileOptions {
@@ -73,6 +78,8 @@ export interface VaultProvider {
   writeFile(path: string, content: string, options?: WriteFileOptions): Promise<void>
   deleteFile(path: string): Promise<void>
   listFiles(dir?: string): Promise<FileEntry[]>
+  /** Every file and folder in the vault, at any depth. */
+  listTree(): Promise<FileEntry[]>
 
   // Path operations (work on files or folders; folders recurse over descendants)
   renamePath(from: string, to: string): Promise<void>
