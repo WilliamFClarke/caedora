@@ -490,3 +490,13 @@ ul.tiptap-task-list li.tiptap-task-item[data-checked="true"] > div {
   color: var(--editor-text-gray);
   text-decoration: line-through;
 }
+
+/* Keep wide tables and code independently scrollable inside a narrow note. */
+.ProseMirror .tableWrapper {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.ProseMirror :is(p, li, h1, h2, h3, h4, h5, h6) {
+  overflow-wrap: anywhere;
+}

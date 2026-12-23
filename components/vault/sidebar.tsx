@@ -243,7 +243,7 @@ export function AppSidebar({
   provider,
   pinned,
   onTogglePin,
-  onSelect,
+  onSelect: selectPath,
   onCreateFile,
   onCreateFolder,
   folderAppearances,
@@ -265,7 +265,11 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const router = useRouter()
   const { connectToVault, disconnect } = useVault()
-  const { state: sidebarState, setOpen: setSidebarOpen } = useSidebar()
+  const { state: sidebarState, setOpen: setSidebarOpen, setOpenMobile } = useSidebar()
+  const onSelect = (path: string) => {
+    setOpenMobile(false)
+    selectPath(path)
+  }
   const [search, setSearch] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -382,7 +386,10 @@ export function AppSidebar({
           type="button"
           aria-label="Search vault"
           title="Search vault (Ctrl or ⌘ K)"
-          onClick={onOpenSearch}
+          onClick={() => {
+            setOpenMobile(false)
+            onOpenSearch()
+          }}
           className="border-sidebar-border bg-background text-muted-foreground hover:text-foreground hover:border-primary/40 focus-visible:ring-ring flex h-9 items-center gap-2 rounded-lg border px-2.5 text-sm shadow-xs transition-colors focus-visible:ring-2 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
         >
           <Search className="size-4" />
@@ -442,7 +449,10 @@ export function AppSidebar({
               className="size-8"
               title="Start workout"
               aria-label="Start workout"
-              onClick={onStartWorkout}
+              onClick={() => {
+                setOpenMobile(false)
+                onStartWorkout()
+              }}
             >
               <Dumbbell className="size-4" />
             </Button>
@@ -679,6 +689,7 @@ export function AppSidebar({
               type: options.type,
               description: options.description,
             })
+            setOpenMobile(false)
           } else {
             onCreateFolder(
               parent,
@@ -1128,7 +1139,7 @@ function FileRow(props: TreeRowProps) {
             onTogglePin(node.path)
           }}
           className={cn(
-            'text-muted-foreground hover:text-foreground absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm opacity-0 transition group-hover/file:opacity-100',
+            'text-muted-foreground hover:text-foreground absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm transition focus-visible:opacity-100 group-hover/file:opacity-100 opacity-0 [@media(hover:none)]:opacity-100',
             isPinned && 'text-primary opacity-100'
           )}
         >

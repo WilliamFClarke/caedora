@@ -27,6 +27,9 @@ test('stats show change since a month ago, this year, the drop from the peak and
 
 test('a chart draws two labelled measures with a reference line', async ({ page }) => {
   const chart = card(page, 'Value against paid in')
+  const latest = chart.getByRole('group', { name: 'Latest values' })
+  await expect(latest).toContainText('£1,800')
+  await expect(latest).toContainText('£1,500')
   await expect(chart.getByText('Value', { exact: true })).toBeVisible()
   await expect(chart.getByText('Paid in', { exact: true })).toBeVisible()
   await expect(chart.getByText('Goal', { exact: true })).toBeVisible()
@@ -61,4 +64,19 @@ test('progress shows its target and a joined table highlights holdings over thei
   await expect(table.getByRole('row', { name: /VWRP/ })).not.toHaveAttribute('data-highlighted')
   await expect(table.getByRole('cell', { name: '-£30' })).toHaveAttribute('data-tone', 'loss')
   await expect(table.getByRole('cell', { name: '£150' })).toHaveAttribute('data-tone', 'gain')
+})
+
+test('jump between sections and compare holdings by sorting a column', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 750 })
+  await page.getByRole('combobox', { name: 'Jump to section' }).selectOption({ label: 'Allocation' })
+  const heading = page.getByRole('heading', { name: 'Allocation' })
+  await expect(heading).toBeFocused()
+  await expect(heading).toBeInViewport()
+  const column = card(page, 'Against target').getByRole('columnheader', { name: 'Target weight' })
+  await column.getByRole('button').click()
+  await expect(column).toHaveAttribute('aria-sort', 'ascending')
+  await column.getByRole('button').click()
+  await expect(column).toHaveAttribute('aria-sort', 'descending')
+  await page.getByRole('button', { name: 'Back to top' }).click()
+  await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeInViewport()
 })

@@ -20,7 +20,7 @@ export function ProductTour() {
   const slide = slides[active]
   return (
     <section id="features" aria-label="Explore Caedora" className="tour mx-auto w-full max-w-6xl scroll-mt-20 px-3 sm:px-7">
-      <div role="group" aria-label="Product views" className="tour-controls mx-auto mb-5 flex w-fit max-w-full rounded-full border p-1">
+      <div role="group" aria-label="Product views" className="tour-controls mx-auto mb-5 flex w-fit max-w-full flex-wrap justify-center rounded-full max-[359px]:grid max-[359px]:w-full max-[359px]:grid-cols-2 max-[359px]:rounded-2xl border p-1">
         {slides.map(({ id, icon: Icon, label }, index) => (
           <button key={id} type="button" aria-pressed={active === index} onClick={() => setActive(index)}
             className="flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full px-2 text-xs font-medium transition-colors sm:px-5 sm:text-sm">
@@ -60,12 +60,12 @@ export function ScreenshotFrame({ name, alt, priority = false }: {
       <dialog ref={dialog} onClose={() => setExpanded(false)} aria-label={alt} className="product-zoom m-auto max-h-[95dvh] w-fit max-w-[96vw] overflow-auto rounded-2xl bg-transparent backdrop:bg-black/85"
         onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close() }}>
         <div className="sticky top-0 z-10 flex items-center justify-between gap-4 bg-zinc-950 px-4 py-2 text-white">
-          <span className="text-sm">{alt}</span>
+          <span className="min-w-0 text-xs sm:text-sm">{alt}</span>
           <button type="button" aria-label="Close preview" className="rounded-full bg-white/15 p-2" onClick={() => dialog.current?.close()}>
             <X className="size-5" />
           </button>
         </div>
-        <div className="max-w-[96vw] overflow-auto">
+        <div className="max-w-[96vw] overflow-auto overscroll-contain">
           {expanded && <Image src={src} width={2440} height={1580} alt={alt} unoptimized
             className="w-[min(94vw,132dvh)] max-w-none min-w-[800px]" />}
         </div>

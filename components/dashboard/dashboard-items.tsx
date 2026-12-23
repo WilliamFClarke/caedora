@@ -87,38 +87,32 @@ export function DashboardItemView({ result, onEditCell }: { result: ItemResult; 
   }
 }
 
-/** Based on the shadcn dashboard "section cards" block. */
 function StatCard({ result }: { result: Result<'stat'> }) {
-  const trend = result.trend
-  const up = trend ? trend.delta >= 0 : true
+  const { trend, description, sparkline } = result
   return (
-    <Card data-slot="dashboard-stat" className="from-primary/5 to-card @container/card bg-gradient-to-t shadow-xs">
-      <CardHeader>
-        <CardDescription>{result.label}</CardDescription>
-        <CardTitle className="text-2xl font-semibold whitespace-nowrap tabular-nums @[250px]/card:text-3xl">
+    <Card data-slot="dashboard-stat" className="@container/card gap-3 py-5 shadow-xs">
+      <CardHeader className="gap-2 px-5">
+        <CardDescription className="font-medium">{result.label}</CardDescription>
+        <CardTitle className="text-[clamp(1.375rem,12cqi,2rem)] leading-tight font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere]">
           {formatValue(result.value, result.spec)}
         </CardTitle>
-        {trend && (
-          <CardAction>
-            <Badge variant="outline">
-              {up ? <TrendingUp /> : <TrendingDown />}
-              {trend.ratio === null
-                ? formatValue(trend.delta, result.spec, { compact: true })
-                : `${up ? '+' : ''}${(trend.ratio * 100).toFixed(1)}%`}
-            </Badge>
-          </CardAction>
-        )}
       </CardHeader>
-      {result.sparkline && result.sparkline.length > 1 && <Sparkline values={result.sparkline} />}
-      {(trend || result.description) && (
-        <CardFooter className="flex-col items-start gap-1.5 text-sm">
+      {sparkline && sparkline.length > 1 && <Sparkline values={sparkline} />}
+      {(trend || description) && (
+        <CardFooter className="text-muted-foreground flex-col items-start gap-2 px-5 text-sm">
           {trend && (
-            <div className="line-clamp-1 flex gap-2 font-medium">
-              {up ? 'Up' : 'Down'} {formatValue(Math.abs(trend.delta), result.spec)} since last snapshot
-              {up ? <TrendingUp className="size-4" /> : <TrendingDown className="size-4" />}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {trend.delta === 0 ? 'Unchanged' : (
+                <Badge variant="secondary" className="tabular-nums">
+                  {trend.delta > 0 ? <TrendingUp /> : <TrendingDown />}
+                  {trend.delta > 0 ? '+' : ''}{formatValue(trend.delta, result.spec)}
+                  {trend.ratio !== null && ` (${(trend.ratio * 100).toFixed(1)}%)`}
+                </Badge>
+              )}
+              <span className="text-xs">since last snapshot</span>
             </div>
           )}
-          {result.description && <div className="text-muted-foreground">{result.description}</div>}
+          {description && <p>{description}</p>}
         </CardFooter>
       )}
     </Card>
@@ -166,6 +160,9 @@ function ChartCard({ result }: { result: ChartResult }) {
     datesOnX ? formatDate(String(value)) : monthsOnX ? formatMonth(String(value)) : String(value ?? '')
   const formatY = (value: unknown) => formatValue(Number(value), result.spec, { compact: true })
   const sideways = result.kind === 'bar' && result.horizontal
+  const latest = (datesOnX || monthsOnX) && result.kind !== 'bar' && result.series.length <= 3
+    ? points[points.length - 1]
+    : undefined
   const stackId = result.stacked ? 'stack' : undefined
 
   const xAxis = sideways ? (
@@ -212,16 +209,18 @@ function ChartCard({ result }: { result: ChartResult }) {
           />
         }
       />
-      {result.series.length > 1 && <ChartLegend content={<ChartLegendContent />} />}
+      {!latest && result.series.length > 1 && <ChartLegend content={<ChartLegendContent />} />}
       {chartRules(result, formatX, formatY)}
     </>
   )
 
   return (
     <Card data-slot={`dashboard-${result.kind}`} className="@container/card">
-      <CardHeader>
-        {result.title && <CardTitle>{result.title}</CardTitle>}
-        {result.description && <CardDescription>{result.description}</CardDescription>}
+      <CardHeader className="flex flex-wrap items-center justify-between gap-3 px-4">
+        <div className="min-w-0 flex-1 basis-44 space-y-1.5">
+          {result.title && <CardTitle>{result.title}</CardTitle>}
+          {result.description && <CardDescription>{result.description}</CardDescription>}
+        </div>
         {result.ranges.length > 1 && (
           <CardAction>
             <ToggleGroup
@@ -239,6 +238,20 @@ function ChartCard({ result }: { result: ChartResult }) {
           </CardAction>
         )}
       </CardHeader>
+      {latest && (
+        <div role="group" aria-label="Latest values" className="mx-4 -mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+          {result.series.map(({ label, key }) => (
+            <div key={key} className="flex flex-wrap items-center gap-2">
+              <span className="size-2.5 rounded-full" style={{ backgroundColor: config[key].color }} />
+              {result.series.length > 1 && <span className="text-muted-foreground">{label}</span>}
+              <span className="text-lg font-semibold tracking-tight tabular-nums">
+                {formatValue(Number(latest[key]), result.spec)}
+              </span>
+            </div>
+          ))}
+          <span className="text-muted-foreground text-xs">{formatLabel(latest.x)}</span>
+        </div>
+      )}
       <CardContent className="px-2 pt-2 sm:px-6">
         {points.length === 0 ? (
           <p className="text-muted-foreground py-12 text-center text-sm">No data in this range yet.</p>
@@ -260,7 +273,7 @@ function ChartCard({ result }: { result: ChartResult }) {
               <LineChart data={points} margin={{ left: 4, right: 12 }}>
                 {shared}
                 {result.series.map((series) => (
-                  <Line key={series.key} dataKey={series.key} type={CURVES[result.curve]} stroke={`var(--color-${series.key})`} strokeWidth={2} dot={false} />
+                  <Line key={series.key} dataKey={series.key} type={CURVES[result.curve]} stroke={`var(--color-${series.key})`} strokeWidth={2.5} dot={points.length === 1} />
                 ))}
               </LineChart>
             ) : (
@@ -281,6 +294,7 @@ function ChartCard({ result }: { result: ChartResult }) {
                     type={CURVES[result.curve]}
                     fill={`url(#fill-${id}-${series.key})`}
                     stroke={`var(--color-${series.key})`}
+                    dot={points.length === 1}
                     stackId={stackId}
                   />
                 ))}
@@ -577,8 +591,9 @@ function TableCard({ result, onEditCell }: { result: Result<'table'>; onEditCell
           {result.description && <CardDescription>{result.description}</CardDescription>}
         </CardHeader>
       )}
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-3 px-3 [&_[data-slot=table-container]]:max-h-[60vh]">
         <DataTable
+          sortable
           columns={result.columns}
           rows={result.rows}
           highlighted={result.highlighted}
@@ -679,12 +694,16 @@ export function DataTable({
   return (
     <div className="overflow-hidden rounded-lg border">
       <Table>
-        <TableHeader className="bg-muted">
+        <TableHeader className="bg-muted sticky top-0 z-10">
           <TableRow>
             {columns.map((column, index) => {
               const numeric = ['currency', 'number', 'integer', 'percent', 'percent-points'].includes(column.spec.format)
               return (
-                <TableHead key={column.key} className={cn(numeric && 'text-right')}>
+                <TableHead
+                  key={column.key}
+                  aria-sort={sort?.index === index ? (sort.descending ? 'descending' : 'ascending') : undefined}
+                  className={cn('px-3 text-xs', numeric && 'text-right')}
+                >
                   {sortable ? (
                     <button
                       type="button"
@@ -697,7 +716,7 @@ export function DataTable({
                       }
                     >
                       {column.label}
-                      {sort?.index === index && <span aria-hidden>{sort.descending ? '↓' : '↑'}</span>}
+                      <span aria-hidden>{sort?.index === index ? (sort.descending ? '↓' : '↑') : '↕'}</span>
                     </button>
                   ) : (
                     column.label
@@ -712,7 +731,7 @@ export function DataTable({
             <TableRow
               key={rowIndex}
               data-highlighted={highlighted?.[rowIndex] || undefined}
-              className={cn(highlighted?.[rowIndex] && 'bg-highlight/15 hover:bg-highlight/25')}
+              className={highlighted?.[rowIndex] ? 'bg-highlight/15 hover:bg-highlight/25' : 'even:bg-muted/30 hover:bg-accent'}
             >
               {rows[rowIndex].map((value, index) => {
                 const spec = columns[index].spec
@@ -723,7 +742,7 @@ export function DataTable({
                   <TableCell
                     key={columns[index].key}
                     data-tone={tone}
-                    className={cn(numeric && 'text-right tabular-nums', tone === 'gain' && 'text-gain', tone === 'loss' && 'text-loss')}
+                    className={cn('px-3 py-2.5 first:font-medium', !numeric && 'min-w-24 max-w-80 whitespace-normal [overflow-wrap:anywhere]', numeric && 'text-right tabular-nums', tone === 'gain' && 'text-gain', tone === 'loss' && 'text-loss')}
                   >
                     {renderCell ? renderCell(rowIndex, index, content) : content}
                   </TableCell>
