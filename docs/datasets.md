@@ -74,4 +74,5 @@ and expressions as Caedora:
 
 A Dataset that agents edit needs a `key`, such as `key: [date, ticker, action]`,
 so each row can be found again. See the
-[caedora-mcp README](../packages/caedora-mcp/README.md) for the full list.
+[caedora-mcp README](../packages/caedora-mcp/README.md) for the full list, and
+[Use your vault from Claude or ChatGPT](assistants.md) to connect one.

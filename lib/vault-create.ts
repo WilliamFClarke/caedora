@@ -7,6 +7,7 @@ import {
   INDEX_PATH,
   LOG_PATH,
 } from './vault-index'
+import { AGENTS_PATH, agentsFile } from './assistant-guidance'
 import { savePinned, loadPinned } from './storage/idb'
 import type { VaultProvider } from './types'
 
@@ -91,9 +92,9 @@ orphans, and important hubs stay visible while the vault grows.
 
 ## Working with agents
 
-Ask Argus or an MCP-connected assistant to search before creating, preserve
-source links, add citations for external claims, maintain cross-links, and
-surface contradictions instead of hiding them.
+Choose **Connect external AI** in the sidebar to use this vault from Claude or
+ChatGPT. Assistants follow the rules in [Agent instructions](/AGENTS.md), so add
+your own there.
 
 ## References
 
@@ -167,7 +168,7 @@ next actions close to the work they affect.
 export function bundleSeedFiles(template: BundleTemplate): Array<[string, string]> {
   const preset = template === 'default' ? 'personal' : template
   if (preset === 'blank') {
-    return [[WELCOME_PATH, welcomeMarkdown()]]
+    return [[WELCOME_PATH, welcomeMarkdown()], [AGENTS_PATH, agentsFile(null)]]
   }
   if (preset === 'work') {
     return [
@@ -176,11 +177,13 @@ export function bundleSeedFiles(template: BundleTemplate): Array<[string, string
         path: WORK_CONCEPT_PATH,
       })],
       [WORK_CONCEPT_PATH, WORK_CONCEPT_MARKDOWN],
+      [AGENTS_PATH, agentsFile(null)],
     ]
   }
   return [
     [WELCOME_PATH, WELCOME_MARKDOWN],
     [PERSONAL_CONCEPT_PATH, PERSONAL_CONCEPT_MARKDOWN],
+    [AGENTS_PATH, agentsFile(null)],
   ]
 }
 

@@ -6,10 +6,10 @@ import Image from 'next/image'
 import { Database, FolderOpen, FolderPlus, Github, Loader2, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ModeToggle } from '@/components/mode-toggle'
-import { ConnectDialog } from '@/components/connect-dialog'
+import { LazyConnectDialog } from '@/components/landing/lazy-connect-dialog'
 import { LoadingState } from '@/components/loading-state'
 import { useVault } from '@/lib/vault-context'
-import { listVaults, removeVault } from '@/lib/storage'
+import { listVaults, removeVault } from '@/lib/storage/idb'
 import type { PersistedVaultState } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -139,7 +139,7 @@ export function Launcher() {
         )}
       </div>
 
-      <ConnectDialog
+      <LazyConnectDialog
         open={dialogMode !== null}
         onOpenChange={(open) => !open && setDialogMode(null)}
         mode={dialogMode ?? 'create'}

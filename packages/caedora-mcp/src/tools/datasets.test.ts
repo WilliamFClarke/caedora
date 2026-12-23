@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { logEntry, queryDataset, readDataset, updateRow, upsertRows } from './datasets.js'
+import { MCP_ACTOR } from './write.js'
 import { agentInstructionsFor } from './agents.js'
 import { stampGenerated } from '../lib/dataset-edit.js'
 import { parseFrontmatter } from '../lib/frontmatter.js'
@@ -193,7 +194,7 @@ describe('upsert_rows', () => {
     const read = await readDataset(provider, { path: 'strategy/decisions.md' })
     assert.equal(read.rows.length, 4)
     assert.deepEqual(read.issues, [])
-    assert.equal(read.generated?.by, 'caedora-mcp/0.2.0')
+    assert.equal(read.generated?.by, MCP_ACTOR)
   })
 
   it('validates every row before writing any of them', async () => {

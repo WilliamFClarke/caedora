@@ -101,12 +101,12 @@ export function NoteMeta({
 
   return (
     <section
-      className="mx-auto w-full max-w-[90ch] px-4 pt-8 pb-0 sm:px-8 sm:pt-10"
+      className="mx-auto w-full max-w-[80ch] px-4 pt-6 pb-0 sm:px-8 sm:pt-10"
       onClick={(event) => event.stopPropagation()}
     >
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
-          <div className="grid min-w-0 grid-cols-1 font-sans text-2xl leading-[1.2] font-bold tracking-normal sm:text-[2.5rem]">
+          <div className="grid min-w-0 grid-cols-1 font-sans text-2xl leading-[1.2] font-bold tracking-normal sm:text-4xl">
             {/* Mirror the text so the field also grows in browsers without field-sizing. */}
             <span aria-hidden className="invisible col-start-1 row-start-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
               {metadata.title || fallbackTitle || 'Untitled'}
@@ -493,14 +493,14 @@ function TagEditor({
       {tags.map((tag) => (
         <span
           key={tag}
-          className="bg-accent text-accent-foreground group/tag inline-flex min-h-7 max-w-full [overflow-wrap:anywhere] items-center gap-1 rounded-md px-2 font-mono text-[11px]"
+          className="bg-accent text-accent-foreground group/tag relative inline-flex overflow-hidden min-h-7 max-w-full [overflow-wrap:anywhere] items-center gap-1 rounded-md px-2 text-xs [@media(hover:none)]:pr-0"
         >
           {tag}
           <button
             type="button"
             onClick={() => onChange(tags.filter((item) => item !== tag))}
             aria-label={`Remove ${tag}`}
-            className="text-muted-foreground hover:text-foreground grid size-6 place-items-center transition focus-visible:opacity-100 group-hover/tag:opacity-100 [@media(hover:hover)]:opacity-0"
+            className="text-muted-foreground hover:text-foreground bg-accent grid size-7 place-items-center transition focus-visible:opacity-100 group-hover/tag:opacity-100 [@media(hover:hover)]:absolute [@media(hover:hover)]:inset-y-0 [@media(hover:hover)]:right-0 [@media(hover:hover)]:w-6 [@media(hover:hover)]:opacity-0"
           >
             <X className="size-3" />
           </button>
@@ -523,13 +523,13 @@ function TagEditor({
             }
           }}
           placeholder="tag"
-          className="bg-background focus-visible:ring-ring h-7 w-24 rounded-md border px-2 font-mono text-[11px] outline-none focus-visible:ring-2"
+          className="bg-background focus-visible:ring-ring h-7 w-24 rounded-md border px-2 text-xs outline-none focus-visible:ring-2"
         />
       ) : (
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="text-muted-foreground hover:text-foreground hover:bg-accent inline-flex h-7 items-center gap-1 rounded-md border border-dashed px-2 font-mono text-[11px] transition"
+          className="text-muted-foreground hover:text-foreground hover:bg-accent inline-flex h-7 items-center gap-1 rounded-md border border-dashed px-2 text-xs transition"
         >
           <Plus className="size-3" />
           tag

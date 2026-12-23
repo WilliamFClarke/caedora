@@ -35,51 +35,61 @@ points at a file that does not exist, or a Dataset's table does not match its
 schema. Other warnings, such as a source without a `resource`, are printed but
 do not fail it. Both commands also take `--github owner/repo`.
 
-## Connect an MCP client
+## Connect an assistant
 
-In the vault sidebar choose **Connect external AI**. Pick Codex, Claude Code
-or Desktop and merge the generated configuration into your existing settings.
-Browser storage requires an unzipped **Export OKF folder** snapshot. Re-export
-to pick up later edits. A local folder or GitHub repository gives live access.
+In the vault sidebar choose **Connect external AI**. It has a Claude Desktop
+extension to download and settings for Claude Code, Codex and the ChatGPT
+desktop app. [Use your vault from Claude or ChatGPT](../../docs/assistants.md)
+explains the choices.
 
-The dialog defaults to the published 0.2.0 server. To use this checkout's tools,
-run `npm run build -w caedora-mcp` at the repository root. Expand **Use a local
-MCP build** and enter the absolute path to `packages/caedora-mcp/dist/cli.js`.
-This switches the command to Node. Restart your client after changing settings.
-
-For [Codex](https://developers.openai.com/codex/mcp/) add this to
-`~/.codex/config.toml` and substitute both paths.
+Without the dialog, add this to `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.caedora]
-command = "node"
-args = ["/absolute/path/to/caedora-mcp/dist/cli.js", "--bundle", "/absolute/path/to/vault", "--read-only"]
+command = "npx"
+args = ["-y", "caedora-mcp", "--bundle", "/absolute/path/to/vault", "--read-only"]
 ```
 
-For [Claude Code](https://code.claude.com/docs/en/mcp) use a project
-`.mcp.json` file. Keep personal paths out of shared repositories.
-For a GitHub vault, use the dialog's GitHub configuration and supply
-`GITHUB_TOKEN` through the environment. Read-only mode limits this server's
-tools. Other client tools retain their own permissions. Retrieved text may
-reach your model provider. Only load agent instructions from trusted vaults.
+or this to a project's `.mcp.json`, and to the configuration of other clients
+that use the same format:
 
 ```json
 {
   "mcpServers": {
     "caedora": {
-      "command": "node",
-      "args": ["/absolute/path/to/caedora-mcp/dist/cli.js", "--bundle", "/absolute/path/to/vault", "--read-only"]
+      "command": "npx",
+      "args": ["-y", "caedora-mcp", "--bundle", "/absolute/path/to/vault", "--read-only"]
     }
   }
 }
 ```
 
-Config file locations:
+For a GitHub vault use `--github owner/repository` and put a fine-grained token
+with Contents access to that repository in `GITHUB_TOKEN`. Keep it out of
+arguments and shared files. Read-only mode limits this server's tools. Other
+tools in your client keep their own permissions.
 
-- **Claude Desktop** — `~/Library/Application Support/Claude/claude_desktop_config.json`
-  (macOS) / `%APPDATA%\Claude\claude_desktop_config.json` (Windows)
-- **Cursor** — `~/.cursor/mcp.json`
-- **Gemini CLI** — `~/.gemini/settings.json`
+The server can also be configured by environment alone: `CAEDORA_BUNDLE`, or
+`CAEDORA_GITHUB` with `GITHUB_TOKEN`. `CAEDORA_ALLOW_EDITS=false` is the same as
+`--read-only`.
+
+To try a local build, run `npm run build -w caedora-mcp` at the repository root
+and start `packages/caedora-mcp/dist/cli.js` with `node`.
+
+## How changes are saved
+
+Each tool call is one commit holding the note, its indexes and its log line. The
+commit is authored as caedora-mcp and named after the change, with a
+`Generated-By` trailer when the tool was given `generatedBy`. A local folder
+that is not a Git repository is simply written to.
+
+On GitHub the server never forces a push. If someone else commits first, the
+change is worked out again on their version. A row edit then keeps both changes.
+Replacing the body of a note that has changed since is refused, so the
+assistant can read it again.
+
+Reading a GitHub vault takes one request to see whether anything changed. Only
+files that changed since the last read are fetched again.
 
 ## Read tools
 
@@ -90,8 +100,10 @@ drafts from decisions and flag stale or conflicting evidence. Phrase matching
 is the default. Use an empty query with filters to browse metadata.
 
 
+- `read_agent_instructions(path?)` returns the AGENTS.md and CLAUDE.md files that
+  apply, root first.
 - `list_concepts(folder?, type?)`
-- `read_concept(path)`
+- `read_concept(path)` includes a `version` for `update_concept`.
 - `search_concepts(query, mode?, folder?, tag?, type?, status?, trust?, stale?, limit?)`
 - `grep_concepts(regex, flags?, limit?)`
 - `list_tags()`
@@ -109,7 +121,7 @@ is the default. Use an empty query with filters to browse metadata.
 ## Write tools
 
 - `create_concept(...)`
-- `update_concept(...)`
+- `update_concept(...)` takes `expectedVersion` and refuses if the note has changed.
 - `rename_concept(from, to)`
 - `delete_concept(path)` accepts a single non-reserved Markdown file.
 - `ingest_source(...)`
@@ -132,6 +144,8 @@ file alone.
 Each `AGENTS.md` or `CLAUDE.md` in the vault is a resource at `caedora://agents/<path>`, such
 as `caedora://agents/strategy/AGENTS.md`. The `agent_instructions` prompt takes
 an optional `path` and returns instructions from the root and applicable ancestor folders, root first.
+The `read_agent_instructions` tool returns the same files for clients that do not
+offer resources or prompts to the model.
 
 Every mutation preserves producer-defined YAML fields, records OKF v0.2
 `generated: { by, at }` provenance (pass `generatedBy` to name the agent),

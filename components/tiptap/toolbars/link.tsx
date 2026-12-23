@@ -2,7 +2,7 @@
 /* eslint-disable */
 // @ts-nocheck
 import { PopoverClose } from "@radix-ui/react-popover";
-import { Trash2, X } from "lucide-react";
+import { Link as LinkIcon, Trash2, X } from "lucide-react";
 
 import React, { type FormEvent } from "react";
 
@@ -49,19 +49,17 @@ const LinkToolbar = React.forwardRef<HTMLButtonElement, ButtonProps>(
 						>
 							<Button
 								variant="ghost"
-								size="sm"
+								size="icon"
+								aria-label="Link"
 								className={cn(
-									"h-8 w-max px-3 font-normal",
+									"h-8 w-8 p-0 sm:h-9 sm:w-9",
 									editor?.isActive("link") && "bg-accent",
 									className,
 								)}
 								ref={ref}
 								{...props}
 							>
-								<p className="mr-2 text-base">↗</p>
-								<p className={"underline decoration-gray-7 underline-offset-4"}>
-									Link
-								</p>
+								<LinkIcon className="h-4 w-4" />
 							</Button>
 						</PopoverTrigger>
 					</TooltipTrigger>
@@ -83,7 +81,7 @@ const LinkToolbar = React.forwardRef<HTMLButtonElement, ButtonProps>(
 						</PopoverClose>
 						<form onSubmit={handleSubmit}>
 							<Label>Link</Label>
-							<p className="text-sm text-gray-11">
+							<p className="text-sm text-muted-foreground">
 								Attach a link to the selected text
 							</p>
 							<div className="mt-3 flex flex-col items-end justify-end gap-3">
@@ -100,7 +98,7 @@ const LinkToolbar = React.forwardRef<HTMLButtonElement, ButtonProps>(
 										<Button
 											type="reset"
 											size="sm"
-											className="h-8 text-gray-11"
+											className="h-8 text-muted-foreground"
 											variant="ghost"
 											onClick={() => {
 												editor?.chain().focus().unsetLink().run();

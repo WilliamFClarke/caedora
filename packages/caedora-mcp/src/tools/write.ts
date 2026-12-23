@@ -13,10 +13,12 @@ import {
   rebuildIndexes,
 } from '../lib/okf.js'
 import { titleFromPath } from '../lib/conventions.js'
+import { MCP_VERSION } from '../lib/version.js'
+import { textVersion } from './read.js'
 import type { VaultProvider } from '../providers/types.js'
 
 /** Default OKF actor for content written through caedora-mcp. */
-export const MCP_ACTOR = 'caedora-mcp/0.2.0'
+export const MCP_ACTOR = `caedora-mcp/${MCP_VERSION}`
 
 const generatedBySchema = z
   .string()
@@ -92,6 +94,10 @@ export const updateConceptSchema = {
   metadata: z.object(metadataShape).optional().describe('Standard OKF fields to merge.'),
   extra: z.record(z.unknown()).optional().describe('Producer-defined YAML fields to merge, including sources.'),
   generatedBy: generatedBySchema,
+  expectedVersion: z
+    .string()
+    .optional()
+    .describe('The version read_concept returned. The update is refused if the note has changed since.'),
   mergeTags: z.boolean().optional().describe('Merge metadata.tags rather than replacing them.'),
 }
 
@@ -103,6 +109,7 @@ export async function updateConcept(
     metadata,
     extra,
     generatedBy,
+    expectedVersion,
     mergeTags = false,
   }: {
     path: string
@@ -110,11 +117,15 @@ export async function updateConcept(
     metadata?: Partial<Omit<Frontmatter, 'extra' | 'generated' | 'verified'>>
     extra?: Record<string, unknown>
     generatedBy?: string
+    expectedVersion?: string
     mergeTags?: boolean
   }
 ) {
   if (!isConceptPath(path)) throw new Error('Only concept documents can be updated with this tool.')
   const raw = await provider.readFile(path)
+  if (expectedVersion && expectedVersion !== textVersion(raw)) {
+    throw new Error(`${path} changed since you read it. Nothing was written. Read it again, bring the two together and retry.`)
+  }
   const parsed = parseFrontmatter(raw)
   if (!parsed.hasFrontmatter || parsed.error) throw new Error(`Cannot update invalid OKF frontmatter: ${parsed.error ?? 'missing frontmatter'}`)
   const next: Frontmatter = markGenerated(

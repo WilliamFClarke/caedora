@@ -595,7 +595,7 @@ export function VaultShell({ initialPath }: VaultShellProps) {
         onStartWorkout={hasTrainingLog ? openWorkout : undefined}
       />
       <SidebarInset className="min-w-0">
-        <div className="caedora-vault-workspace relative flex h-full min-w-0 flex-1 overflow-hidden bg-card">
+        <div className="caedora-vault-workspace relative flex h-full min-w-0 flex-1 overflow-clip bg-background">
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
             {loadError ? (
               <div className="flex h-full flex-col items-center justify-center gap-3">

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { SiteHeader } from '@/components/landing/site-header'
 import { SiteFooter } from '@/components/landing/site-footer'
-import { ConnectDialog } from '@/components/connect-dialog'
+import { LazyConnectDialog, preloadConnectDialog } from '@/components/landing/lazy-connect-dialog'
 import { useOs, OS_LABELS } from '@/components/landing/use-os'
 import { DESKTOP_DOWNLOADS, RELEASES_URL } from '@/lib/downloads'
 import { cn } from '@/lib/utils'
@@ -82,7 +82,7 @@ export default function DownloadPage() {
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Button size="lg" onClick={() => setConnectOpen(true)}>
+            <Button size="lg" onPointerEnter={preloadConnectDialog} onFocus={preloadConnectDialog} onClick={() => setConnectOpen(true)}>
               <Globe className="size-4" />
               Start now instead
             </Button>
@@ -98,7 +98,7 @@ export default function DownloadPage() {
 
       <SiteFooter />
 
-      <ConnectDialog open={connectOpen} onOpenChange={setConnectOpen} mode="create" />
+      <LazyConnectDialog open={connectOpen} onOpenChange={setConnectOpen} mode="create" />
     </div>
   )
 }

@@ -10,6 +10,12 @@ test('a folder vault opens, saves to disk and commits to its own git repository'
     const handle = await root.getDirectoryHandle('notes', { create: true })
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const open = indexedDB.open('caedora', 4)
+      // The page can be ready before the app has created its database.
+      open.onupgradeneeded = () => {
+        for (const store of ['vault-state', 'pinned', 'vaults', 'vault-meta', 'app-settings']) {
+          if (!open.result.objectStoreNames.contains(store)) open.result.createObjectStore(store)
+        }
+      }
       open.onsuccess = () => resolve(open.result)
       open.onerror = () => reject(open.error)
     })

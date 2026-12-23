@@ -1,6 +1,8 @@
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import type { VaultProvider } from './providers/types.js'
+import { transact, type VaultProvider } from './providers/types.js'
+import { serverInstructions } from './lib/guidance.js'
+import { MCP_VERSION } from './lib/version.js'
 import { relatedNotes } from './lib/related.js'
 import { buildConceptCatalog, rebuildIndexes } from './lib/okf.js'
 import {
@@ -10,6 +12,7 @@ import {
   listConceptsSchema,
   readConcept,
   readConceptSchema,
+  textVersion,
 } from './tools/read.js'
 import {
   conceptGraph,
@@ -59,6 +62,7 @@ import {
   agentInstructionsSchema,
   isAgentsPath,
   listAgentInstructions,
+  readAgentInstructions,
 } from './tools/agents.js'
 
 export interface BuildServerOptions {
@@ -66,101 +70,141 @@ export interface BuildServerOptions {
   readOnly?: boolean
 }
 
-export function buildServer({ provider, readOnly = false }: BuildServerOptions): McpServer {
-  const server = new McpServer({
-    name: 'caedora-mcp',
-    version: '0.2.0',
-  })
+type Args<Shape extends z.ZodRawShape> = z.infer<z.ZodObject<Shape>>
+type Run<Shape extends z.ZodRawShape> = (vault: VaultProvider, args: Args<Shape>) => Promise<unknown>
 
-  server.tool(
-    'list_concepts',
-    'List OKF concepts with structured metadata, optionally filtered by directory or type.',
-    listConceptsSchema,
-    async (args) => textResult(await listConcepts(provider, args))
+export function buildServer({ provider, readOnly = false }: BuildServerOptions): McpServer {
+  const server = new McpServer(
+    { name: 'caedora-mcp', title: 'Caedora', version: MCP_VERSION },
+    { instructions: serverInstructions({ readOnly }) }
   )
-  server.tool(
-    'read_concept',
-    'Read one OKF concept and return its concept ID, metadata, body, and conformance state.',
-    readConceptSchema,
-    async (args) => textResult(await readConcept(provider, args))
+
+  /** A tool that only reads. Every call sees one consistent version of the vault. */
+  function read<Shape extends z.ZodRawShape>(
+    name: string,
+    title: string,
+    description: string,
+    inputSchema: Shape,
+    run: Run<Shape>
+  ) {
+    const handler = async (args: Args<Shape>) => textResult(await transact(provider, (vault) => run(vault, args)))
+    server.registerTool(
+      name,
+      { title, description, inputSchema, annotations: { readOnlyHint: true, openWorldHint: false } },
+      handler as never
+    )
+  }
+
+  // Clients may call several tools at once. Writes take turns, so two edits to
+  // one Dataset cannot start from the same text.
+  let lastWrite: Promise<unknown> = Promise.resolve()
+
+  /** A tool that writes. Each call is one commit. */
+  function write<Shape extends z.ZodRawShape>(
+    name: string,
+    title: string,
+    description: string,
+    inputSchema: Shape,
+    run: Run<Shape>,
+    { destructive = false } = {}
+  ) {
+    const handler = async (args: Args<Shape>) => {
+      const { generatedBy } = args as { generatedBy?: string }
+      const change = lastWrite.then(() => transact(provider, (vault) => run(vault, args), { generatedBy }))
+      lastWrite = change.catch(() => {})
+      return textResult(await change)
+    }
+    server.registerTool(
+      name,
+      {
+        title,
+        description,
+        inputSchema,
+        annotations: { readOnlyHint: false, destructiveHint: destructive, openWorldHint: false },
+      },
+      handler as never
+    )
+  }
+
+  read(
+    'read_agent_instructions',
+    'Read vault rules',
+    "Call this first. Returns the vault's AGENTS.md and CLAUDE.md rules for a note or folder, root first.",
+    agentInstructionsSchema,
+    readAgentInstructions
   )
-  server.tool(
+  read(
     'search_concepts',
-    'Start here for ranked evidence. Use mode all for keywords, empty query for filters only. Cite paths and check stale, status and trust before relying on a snippet.',
+    'Search notes',
+    'Start here to find notes. Ranked results with snippets. Use mode all for keywords, or an empty query with filters. Check stale, status and trust before relying on a result.',
     searchConceptsSchema,
-    { readOnlyHint: true },
-    async (args) => textResult(await searchConcepts(provider, args))
+    searchConcepts
   )
-  server.tool(
-    'grep_concepts',
-    'Run a regular expression across all concept documents.',
-    grepConceptsSchema,
-    async (args) => textResult(await grepConcepts(provider, args))
+  read(
+    'read_concept',
+    'Read note',
+    'Read one note: its metadata, body and version. Pass the version to update_concept when replacing the body.',
+    readConceptSchema,
+    readConcept
   )
-  server.tool(
-    'list_tags',
-    'List bundle tags and concept counts.',
-    listTagsSchema,
-    async () => textResult(await listTags(provider))
-  )
-  server.tool(
-    'list_types',
-    'List concept types and usage counts.',
-    listTypesSchema,
-    async () => textResult(await listTypes(provider))
-  )
-  server.tool(
-    'concepts_by_tag',
-    'List concepts carrying a normalized tag.',
-    conceptsByTagSchema,
-    async (args) => textResult(await conceptsByTag(provider, args))
-  )
-  server.tool(
+  read(
     'related_concepts',
-    'Find linked notes, backlinks and shared tags for a known concept. Returns reasons and paths without bodies.',
+    'Find related notes',
+    'Find linked notes, backlinks and shared tags for a known note. Returns reasons and paths without bodies.',
     { ...readConceptSchema, limit: z.number().int().min(1).max(25).default(8) },
-    { readOnlyHint: true },
-    async ({ path, limit }) => {
-      const notes = await buildConceptCatalog(provider)
-      const source = notes.find(note => note.path === path)
+    async (vault, { path, limit }) => {
+      const notes = await buildConceptCatalog(vault)
+      const source = notes.find((note) => note.path === path)
       if (!source) throw new Error('Unknown concept: ' + path)
-      return textResult(relatedNotes(source, notes).slice(0, limit).map(({ concept, reason }) => ({
+      return relatedNotes(source, notes).slice(0, limit).map(({ concept, reason }) => ({
         path: concept.path, title: concept.title, reason,
         stale: concept.stale, trust: concept.trust, status: concept.status,
-      })))
+      }))
     }
   )
-  server.tool(
-    'concept_graph',
-    'Return outgoing links, external references, and backlinks for one concept or the full bundle.',
-    conceptGraphSchema,
-    async (args) => textResult(await conceptGraph(provider, args))
+  read(
+    'query_dataset',
+    'Query Dataset',
+    'Filter, total and group a Dataset with the expressions Caedora dashboards use. Prefer this to adding up rows yourself.',
+    queryDatasetSchema,
+    queryDataset
   )
-  server.tool(
-    'lint_bundle',
-    'Validate OKF v0.2 conformance and report invalid metadata, reserved files, and broken links.',
-    validateBundleSchema,
-    async (args) =>
-      textResult(
-        await lintBundle(provider, {
-          ...args,
-          recordLint: readOnly ? false : args.recordLint,
-        })
-      )
+  read(
+    'read_dataset',
+    'Read Dataset',
+    'Read a Dataset: its columns, key, generated stamp and typed rows.',
+    readDatasetSchema,
+    readDataset
+  )
+  read(
+    'list_concepts',
+    'List notes',
+    'List notes with their metadata, optionally by folder or type. Use search_concepts to find something specific.',
+    listConceptsSchema,
+    listConcepts
+  )
+  read(
+    'grep_concepts',
+    'Search by pattern',
+    'Run a regular expression across all notes. Use search_concepts for ordinary searches.',
+    grepConceptsSchema,
+    grepConcepts
+  )
+  read('list_tags', 'List tags', 'List tags and how many notes use each.', listTagsSchema, listTags)
+  read('list_types', 'List note types', 'List note types and how many notes use each.', listTypesSchema, listTypes)
+  read('concepts_by_tag', 'List notes by tag', 'List notes carrying a tag.', conceptsByTagSchema, conceptsByTag)
+  read(
+    'concept_graph',
+    'Read link map',
+    'Return outgoing links, external references and backlinks for one note or the whole vault.',
+    conceptGraphSchema,
+    conceptGraph
   )
 
-  server.tool(
-    'read_dataset',
-    'Read a Dataset concept and return its schema, key, generated stamp and typed rows.',
-    readDatasetSchema,
-    async (args) => textResult(await readDataset(provider, args))
-  )
-  server.tool(
-    'query_dataset',
-    'Filter, aggregate and group a Dataset with the same expressions Caedora dashboards use.',
-    queryDatasetSchema,
-    async (args) => textResult(await queryDataset(provider, args))
-  )
+  const lintDescription = 'Check the vault for invalid metadata, Dataset problems and broken links.'
+  // Recording the result writes to log.md, so it is only offered with edits on.
+  if (readOnly) read('lint_bundle', 'Check vault', lintDescription, {}, (vault) => lintBundle(vault, {}))
+  else write('lint_bundle', 'Check vault', lintDescription, validateBundleSchema, lintBundle)
 
   server.registerResource(
     'agent_instructions',
@@ -206,66 +250,73 @@ export function buildServer({ provider, readOnly = false }: BuildServerOptions):
   )
 
   if (!readOnly) {
-    server.tool(
-      'upsert_rows',
-      'Add rows to a Dataset, or update the cells given for rows whose key already exists. Values are checked against the schema and only those cells change.',
-      upsertRowsSchema,
-      async (args) => textResult(await upsertRows(provider, args))
-    )
-    server.tool(
+    write(
       'update_row',
+      'Update Dataset row',
       'Set fields of the one Dataset row whose key matches. Only those cells change.',
       updateRowSchema,
-      async (args) => textResult(await updateRow(provider, args))
+      updateRow,
+      { destructive: true }
     )
-    server.tool(
-      'log_entry',
-      'Append a one line entry to log.md, under today\'s date, in the format Caedora writes.',
-      logEntrySchema,
-      async (args) => textResult(await logEntry(provider, args))
+    write(
+      'upsert_rows',
+      'Add or update Dataset rows',
+      'Add rows to a Dataset, or update the cells given for rows whose key already exists. Values are checked against the schema.',
+      upsertRowsSchema,
+      upsertRows,
+      { destructive: true }
     )
-    server.tool(
+    write(
       'create_concept',
-      'Create a conformant OKF concept and update bundle indexes and log.',
+      'Create note',
+      'Create a note and update the indexes and log. Search first, so you do not duplicate one.',
       createConceptSchema,
-      async (args) => textResult(await createConcept(provider, args))
+      createConcept
     )
-    server.tool(
+    write(
       'update_concept',
-      'Update a concept body or metadata while preserving producer-defined YAML fields.',
+      'Update note',
+      "Change a note's body or metadata. A body replaces the whole text, so pass expectedVersion from read_concept. Other YAML fields are kept.",
       updateConceptSchema,
-      async (args) => textResult(await updateConcept(provider, args))
+      async (vault, args) => {
+        // If someone else commits first this runs again. Holding on to the
+        // version seen the first time stops it replacing their new text.
+        if (args.body !== undefined) args.expectedVersion ??= textVersion(await vault.readFile(args.path))
+        return updateConcept(vault, args)
+      },
+      { destructive: true }
     )
-    server.tool(
+    write(
       'rename_concept',
-      'Move a concept to a new path-based concept ID, then rebuild indexes and log the move.',
+      'Move note',
+      'Move a note to a new path, then update the indexes and log. Links to the old path are not changed.',
       renameConceptSchema,
-      async (args) => textResult(await renameConcept(provider, args))
+      renameConcept,
+      { destructive: true }
     )
-    server.tool(
-      'delete_concept',
-      'Delete a single non-reserved Markdown concept.',
-      deleteConceptSchema,
-      async (args) => textResult(await deleteConcept(provider, args))
-    )
-    server.tool(
+    write('delete_concept', 'Delete note', 'Delete one note.', deleteConceptSchema, deleteConcept, { destructive: true })
+    write(
       'ingest_source',
-      'Create a source concept with provenance metadata and record an ingest operation.',
+      'Save source',
+      'Create a source note with provenance metadata and log it.',
       ingestSourceSchema,
-      async (args) => textResult(await ingestSource(provider, args))
+      ingestSource
     )
-    server.tool(
-      'rebuild_indexes',
-      'Regenerate hierarchical index.md files for progressive disclosure.',
-      {},
-      async () => textResult(await rebuildIndexes(provider))
+    write(
+      'log_entry',
+      'Add log entry',
+      "Add a one line entry to log.md under today's date, in the format Caedora writes.",
+      logEntrySchema,
+      logEntry
     )
-    server.tool(
+    write(
       'record_query',
-      'Append a durable query or synthesis operation to the bundle log.',
+      'Log a question',
+      'Record a question answered from the vault, or a summary made from it, in the log.',
       recordQuerySchema,
-      async (args) => textResult(await recordQuery(provider, args))
+      recordQuery
     )
+    write('rebuild_indexes', 'Rebuild indexes', 'Regenerate the index.md files.', {}, (vault) => rebuildIndexes(vault))
   }
 
   return server

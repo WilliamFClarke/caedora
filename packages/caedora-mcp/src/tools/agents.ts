@@ -59,6 +59,12 @@ export async function agentInstructionsFor(provider: VaultProvider, path = '') {
   )
 }
 
+/** The same instructions as a tool, because many clients never offer resources or prompts to the model. */
+export async function readAgentInstructions(provider: VaultProvider, { path }: { path?: string }) {
+  const files = await agentInstructionsFor(provider, path)
+  return files.length ? { files } : { files, note: 'This vault has no AGENTS.md or CLAUDE.md files. Use the server instructions.' }
+}
+
 function folderOf(path: string): string {
   return path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
 }

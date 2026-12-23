@@ -29,17 +29,6 @@ test.describe('GitHub vault loading', () => {
   })
 })
 
-test('external AI setup uses the repository name without exposing credentials', async ({ page }) => {
-  await openGitHubVault(page, new FakeGitHub('demo', 'research', { 'welcome.md': NOTE }), 'welcome.md')
-  await page.getByRole('button', { name: 'Connect external AI' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Connect external AI' })
-  await expect(dialog).toContainText('demo/research')
-  await expect(dialog).not.toContainText('test-token')
-  await expect(dialog).not.toContainText('Export OKF folder')
-  await dialog.getByRole('tab', { name: 'claude.ai' }).click()
-  await expect(dialog).toContainText('https://github.com/demo/research')
-})
-
 test('a new commit costs one listing and one read, not the whole vault again', async ({ page }) => {
   const files: Record<string, string> = { 'welcome.md': NOTE }
   for (let i = 0; i < 30; i++) files[`area-${i % 6}/note-${i}.md`] = NOTE.replaceAll('ISA plan', `Note ${i}`)

@@ -5,7 +5,8 @@ export default defineConfig({
   testDir: './scripts',
   testMatch: 'product-screenshots.spec.ts',
   timeout: 90_000,
-  workers: 1,
+  fullyParallel: true,
+  workers: 3,
   use: {
     baseURL,
     viewport: { width: 1220, height: 790 },

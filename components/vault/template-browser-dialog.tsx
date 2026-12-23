@@ -109,21 +109,22 @@ export function TemplateBrowserDialog({
           />
         ) : (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="shrink-0 border-b px-3 py-3 pr-12 sm:pl-5">
-              <div className="mx-auto max-w-xl">
-                <div className="relative">
+            <div className="shrink-0 border-b px-3 py-3 sm:pr-12 sm:pl-5">
+              <div className="sm:flex sm:items-center sm:gap-3">
+                <h2 className="mb-3 text-lg font-semibold sm:mb-0 sm:mr-auto">Templates</h2>
+                <div className="relative sm:w-64">
                   <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
                   <Input
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Search templates"
-                    className="h-10 rounded-full pl-10 text-center"
+                    aria-label="Search templates"
+                    className="h-9 pl-10"
                   />
                 </div>
-              </div>
 
-              <div className="mx-auto mt-3 flex max-w-xl gap-2">
-                <div className="relative min-w-0 flex-1">
+              <div className="mt-2 flex gap-2 sm:mt-0">
+                <div className="relative min-w-0 flex-1 sm:w-48">
                   <Github className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
                   <Input
                     value={repo}
@@ -134,9 +135,10 @@ export function TemplateBrowserDialog({
                     className="h-9 pl-10"
                   />
                 </div>
-                <Button type="button" size="sm" variant="outline" onClick={loadRepo} disabled={loadingRepo}>
+                <Button type="button" variant="outline" onClick={loadRepo} disabled={loadingRepo}>
                   {loadingRepo ? <Loader2 className="size-4 animate-spin" /> : 'Load'}
                 </Button>
+              </div>
               </div>
             </div>
 
@@ -182,11 +184,11 @@ function TemplateCard({
   onImport: () => void
 }) {
   return (
-    <article className="group relative flex min-h-44 flex-col rounded-lg border bg-card text-card-foreground transition-colors hover:border-foreground/30">
+    <article className="group relative flex flex-col rounded-xl border bg-card text-card-foreground shadow-xs transition hover:border-foreground/25 hover:shadow-sm">
       <button type="button" onClick={onOpen} className="flex flex-1 flex-col p-4 pr-12 text-left">
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge variant="secondary">{template.category}</Badge>
-          {template.tags.slice(0, 2).map((tag) => (
+          {template.tags.filter((tag) => tag.toLowerCase() !== template.category.toLowerCase()).slice(0, 2).map((tag) => (
             <Badge key={tag} variant="outline" className="font-normal">{tag}</Badge>
           ))}
         </div>
@@ -196,6 +198,7 @@ function TemplateCard({
       <Button
         type="button"
         size="icon"
+        variant="outline"
         className="absolute top-3 right-3 size-8"
         onClick={onImport}
         disabled={importing}

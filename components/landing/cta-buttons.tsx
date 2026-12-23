@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { ArrowRight, ChevronDown, Download, FolderOpen, Globe } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -9,7 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { ConnectDialog } from '@/components/connect-dialog'
+import { LazyConnectDialog, preloadConnectDialog } from '@/components/landing/lazy-connect-dialog'
 import { useOs, OS_LABELS, type Os } from './use-os'
 import { DESKTOP_DOWNLOADS } from '@/lib/downloads'
 import { cn } from '@/lib/utils'
@@ -35,7 +36,6 @@ export function CtaButtons({ size = 'lg', className, showDownloadOnly }: CtaButt
 
   const chosen: Os = override ?? (detected === 'mobile' || detected === 'unknown' ? 'macos' : detected)
   const downloadLabel = `Download for ${OS_LABELS[chosen]}`
-  const isMobile = detected === 'mobile'
   const downloadHref = desktopDownloadHref(chosen)
 
   const sizeClasses = size === 'xl' ? 'h-12 px-6 text-base' : 'h-11 px-5 text-sm'
@@ -46,6 +46,8 @@ export function CtaButtons({ size = 'lg', className, showDownloadOnly }: CtaButt
         <>
           <Button
             size="lg"
+            onPointerEnter={preloadConnectDialog}
+            onFocus={preloadConnectDialog}
             onClick={() => setConnectMode('create')}
             className={cn(sizeClasses, 'group w-full sm:w-auto')}
           >
@@ -56,6 +58,8 @@ export function CtaButtons({ size = 'lg', className, showDownloadOnly }: CtaButt
           <Button
             size="lg"
             variant="outline"
+            onPointerEnter={preloadConnectDialog}
+            onFocus={preloadConnectDialog}
             onClick={() => setConnectMode('open')}
             className={cn(sizeClasses, 'group w-full sm:w-auto')}
           >
@@ -65,7 +69,7 @@ export function CtaButtons({ size = 'lg', className, showDownloadOnly }: CtaButt
         </>
       )}
 
-      <div className="group/dl inline-flex w-full overflow-hidden rounded-md border bg-background shadow-xs sm:w-auto">
+      <div className="group/dl hidden overflow-hidden rounded-md border bg-background shadow-xs sm:inline-flex">
         <Button
           variant="outline"
           size="lg"
@@ -114,13 +118,11 @@ export function CtaButtons({ size = 'lg', className, showDownloadOnly }: CtaButt
         </DropdownMenu>
       </div>
 
-      {isMobile && !showDownloadOnly && (
-        <p className="text-muted-foreground w-full text-center text-xs sm:hidden">
-          On mobile? Use the browser version above.
-        </p>
-      )}
+      <Link href="/download" className="text-primary mt-1 text-sm font-medium hover:underline sm:hidden">
+        Desktop apps for macOS, Windows and Linux
+      </Link>
 
-      <ConnectDialog
+      <LazyConnectDialog
         open={connectMode !== null}
         onOpenChange={(open) => !open && setConnectMode(null)}
         mode={connectMode ?? 'create'}

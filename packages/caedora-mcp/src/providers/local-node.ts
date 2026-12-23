@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import type { FileEntry, VaultProvider } from './types.js'
+import { COMMIT_AUTHOR, commitMessage, type FileEntry, type TransactOptions, type VaultProvider } from './types.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -107,7 +107,7 @@ export class LocalNodeProvider implements VaultProvider {
     try {
       const { stdout } = await execFileAsync(
         'git',
-        ['commit', '--only', '-m', message, '--author', 'caedora-mcp <mcp@caedora>', '--', ...literal],
+        ['commit', '--only', '-m', message, '--author', `${COMMIT_AUTHOR.name} <${COMMIT_AUTHOR.email}>`, '--', ...literal],
         { cwd: this.root }
       )
       const match = stdout.match(/\[[^\]]*\s([0-9a-f]{7,})\]/)
@@ -118,5 +118,27 @@ export class LocalNodeProvider implements VaultProvider {
       if (/nothing to commit|no changes added to commit/i.test([stdout, stderr].join(' '))) return ''
       throw e
     }
+  }
+
+  /** Files are written as `work` goes; the commits it asks for become one at the end. */
+  async transact<T>(work: (vault: VaultProvider) => Promise<T>, options?: TransactOptions): Promise<T> {
+    const paths = new Set<string>()
+    let message = ''
+    const result = await work({
+      type: this.type,
+      writesAreCommits: false,
+      readFile: (path) => this.readFile(path),
+      writeFile: (path, content) => this.writeFile(path, content),
+      listFiles: (dir) => this.listFiles(dir),
+      renamePath: (from, to) => this.renamePath(from, to),
+      deletePath: (path) => this.deletePath(path),
+      commit: async (text, changed) => {
+        message ||= text
+        changed.forEach((path) => paths.add(path))
+        return ''
+      },
+    })
+    if (paths.size > 0) await this.commit(commitMessage(message, options), [...paths])
+    return result
   }
 }

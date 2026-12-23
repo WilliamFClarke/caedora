@@ -27,7 +27,7 @@ conformance warnings.
   `2026-06-30T14:00:00Z`. Anything else is a conformance warning.
 - `generated: { by, at }` records who wrote the current content and when.
   Edits in the editor record `human:owner`, starter concepts and templates
-  record `caedora/app`, and `caedora-mcp` records `caedora-mcp/0.2.0` unless the
+  record `caedora/app`, and `caedora-mcp` records `caedora-mcp/<version>` unless the
   calling agent passes `generatedBy`. Argus records `argus/<model>`.
 - `verified` is a list of `{ by, at }` confirmations. A bare mapping is read as a
   single entry. The trust tier (unverified, machine confirmed, human reviewed)
