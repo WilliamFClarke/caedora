@@ -94,7 +94,8 @@ data:
   targets: ../strategy/targets.md
   positions: { join: [holdings, targets], on: ticker }
 rows:
-  - columns: 4
+  - section: Overview
+    columns: 4
     items:
       - stat: { label: Change this month, source: account, latest: date, value: 'change(total_value, 1m)' }
       - stat: { label: Change this year, source: account, latest: date, value: 'change_pct(total_value, ytd)' }
@@ -115,7 +116,8 @@ rows:
     items:
       - waterfall: { title: Where the profit came from, source: holdings, x: ticker, y: sum(unrealised_pl), sort: -unrealised_pl }
       - progress: { label: Paid in this year, source: account, latest: date, value: sum(paid_in), max: 20000, target: 15000 }
-  - columns: 1
+  - section: Allocation
+    columns: 1
     items:
       - table: { title: Against target, source: positions, columns: [ticker, value, unrealised_pl, weight, target_weight], sort: -value, highlight: weight > (cap) }
 \`\`\`

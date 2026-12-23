@@ -250,3 +250,7 @@ with a dashboard of their own and five years of example rows in their
 Datasets, so it shows something straight away; replace the rows with your own. When a template from
 GitHub has no dashboard, Caedora generates one that shows each of its Datasets
 as a table.
+
+## Section navigation
+
+Add `section: Overview` alongside `columns` on the first row of a group. Two or more named rows enable the sticky section picker. Moving a row moves its heading. Clicking a table header sorts the visible rows without rewriting the dataset.

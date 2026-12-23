@@ -191,6 +191,7 @@ export type DashboardItem =
   | TextItem
 
 export interface DashboardRow {
+  section?: string
   columns: number
   items: DashboardItem[]
   /** Position of this row in the YAML `rows` list. */
@@ -312,7 +313,7 @@ export function parseDashboardYaml(source: string): DashboardSpec {
       itemIndexes.push(itemIndex)
     })
     const requested = typeof row.columns === 'number' ? Math.round(row.columns) : items.length
-    rows.push({ columns: Math.min(4, Math.max(1, requested || 1)), items, index: rowIndex, itemIndexes })
+    rows.push({ section: optionalString(row.section)?.trim(), columns: Math.min(4, Math.max(1, requested || 1)), items, index: rowIndex, itemIndexes })
   })
 
   return { data, joins, rows, issues }
