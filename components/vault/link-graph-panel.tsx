@@ -294,6 +294,16 @@ function GraphCanvas({
                 strokeWidth={2}
               />
               {(labelAll || selected || linked) && (
+                // Safari only counts a tap on the letters themselves, so the label has its own target.
+                <rect
+                  x={node.x - labelWidth(node.title) / 2}
+                  y={node.y + node.radius + 2}
+                  width={labelWidth(node.title)}
+                  height={18}
+                  fill="transparent"
+                />
+              )}
+              {(labelAll || selected || linked) && (
                 <text
                   x={node.x}
                   y={node.y + node.radius + 15}
@@ -473,6 +483,11 @@ function buildGraph(
   })
 
   return { nodes, edges }
+}
+
+/** Roughly how wide a label is drawn, at the 12px text size. */
+function labelWidth(label: string): number {
+  return truncateLabel(label).length * 6.5 + 8
 }
 
 function truncateLabel(label: string): string {

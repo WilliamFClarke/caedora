@@ -49,7 +49,7 @@ test.describe('on a phone', () => {
     await page.getByRole('button', { name: 'Open link map' }).click()
     const map = page.getByRole('img', { name: 'Concept link map' })
     await expect(map).toBeInViewport()
-    await map.getByText('Rock pools', { exact: true }).click()
+    await map.locator('g', { hasText: 'Rock pools' }).click()
     await page.getByRole('button', { name: 'Open concept' }).click()
     await expect(conceptTitle(page)).toHaveValue('Rock pools')
   })
@@ -95,6 +95,8 @@ test.describe('on a phone', () => {
 })
 
 test('desktop keeps the status bar and auto-sync is a switch', async ({ page }) => {
+  // The mobile WebKit project runs this file too, on an iPhone sized screen.
+  await page.setViewportSize({ width: 1280, height: 800 })
   await createBrowserVault(page, 'Desk')
   await expect(details(page)).toBeHidden()
   await expect(page.getByRole('main').getByText('Saved', { exact: true })).toBeVisible()
