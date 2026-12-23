@@ -90,8 +90,8 @@ export function DashboardItemView({ result, onEditCell }: { result: ItemResult; 
 function StatCard({ result }: { result: Result<'stat'> }) {
   const { trend, description, sparkline } = result
   return (
-    <Card data-slot="dashboard-stat" className="@container/card gap-3 py-5 shadow-xs">
-      <CardHeader className="gap-2 px-5">
+    <Card data-slot="dashboard-stat" className="@container/card gap-3 py-4 shadow-xs sm:py-5">
+      <CardHeader className="gap-1.5 px-4 sm:px-5">
         <CardDescription className="font-medium">{result.label}</CardDescription>
         <CardTitle className="text-[clamp(1.375rem,12cqi,2rem)] leading-tight font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere]">
           {formatValue(result.value, result.spec)}
@@ -99,7 +99,7 @@ function StatCard({ result }: { result: Result<'stat'> }) {
       </CardHeader>
       {sparkline && sparkline.length > 1 && <Sparkline values={sparkline} />}
       {(trend || description) && (
-        <CardFooter className="text-muted-foreground flex-col items-start gap-2 px-5 text-sm">
+        <CardFooter className="text-muted-foreground flex-col items-start gap-2 px-4 text-sm sm:px-5">
           {trend && (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               {trend.delta === 0 ? 'Unchanged' : (
@@ -131,12 +131,12 @@ function Sparkline({ values }: { values: number[] }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '')
   const points = values.map((value, index) => ({ index, value }))
   return (
-    <ChartContainer config={{ value: { label: 'Value', color: 'var(--chart-1)' } }} className="aspect-auto h-12 w-full px-6">
+    <ChartContainer config={{ value: { label: 'Value', color: 'var(--chart-1)' } }} className="aspect-auto h-12 w-full px-4 sm:px-5">
       <AreaChart data={points} margin={{ top: 2, bottom: 2, left: 0, right: 0 }}>
         <defs>
           <linearGradient id={`spark-${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="var(--color-value)" stopOpacity={0.5} />
-            <stop offset="95%" stopColor="var(--color-value)" stopOpacity={0.05} />
+            <stop offset="5%" stopColor="var(--color-value)" stopOpacity={0.3} />
+            <stop offset="95%" stopColor="var(--color-value)" stopOpacity={0.02} />
           </linearGradient>
         </defs>
         <YAxis hide domain={['dataMin', 'dataMax']} />
@@ -273,7 +273,7 @@ function ChartCard({ result }: { result: ChartResult }) {
               <LineChart data={points} margin={{ left: 4, right: 12 }}>
                 {shared}
                 {result.series.map((series) => (
-                  <Line key={series.key} dataKey={series.key} type={CURVES[result.curve]} stroke={`var(--color-${series.key})`} strokeWidth={2.5} dot={points.length === 1} />
+                  <Line key={series.key} dataKey={series.key} type={CURVES[result.curve]} stroke={`var(--color-${series.key})`} strokeWidth={2} dot={points.length === 1} />
                 ))}
               </LineChart>
             ) : (
@@ -281,8 +281,8 @@ function ChartCard({ result }: { result: ChartResult }) {
                 <defs>
                   {result.series.map((series) => (
                     <linearGradient key={series.key} id={`fill-${id}-${series.key}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={`var(--color-${series.key})`} stopOpacity={0.8} />
-                      <stop offset="95%" stopColor={`var(--color-${series.key})`} stopOpacity={0.1} />
+                      <stop offset="5%" stopColor={`var(--color-${series.key})`} stopOpacity={0.35} />
+                      <stop offset="95%" stopColor={`var(--color-${series.key})`} stopOpacity={0.03} />
                     </linearGradient>
                   ))}
                 </defs>

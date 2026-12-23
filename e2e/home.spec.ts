@@ -12,6 +12,51 @@ test('landing page renders the main product shell', async ({ page }) => {
   await expect(nav.getByRole('link', { name: 'Pricing' })).toBeVisible()
 })
 
+test('the homepage arrives as finished HTML before any script runs', async ({ browser, baseURL }) => {
+  const page = await (await browser.newContext({ baseURL, javaScriptEnabled: false })).newPage()
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1, name: /Your knowledge/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Start now/i }).first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'You decide where it lives.' })).toBeVisible()
+  await page.context().close()
+})
+
+test('the desktop app gets its launcher instead of the product page', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { caedoraDesktop: { isDesktop: true, platform: 'linux', window: { setTransparency: async () => {} } } })
+  })
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Open existing vault' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Your knowledge/ })).toBeHidden()
+})
+
+test('phone visitors can move around the homepage from the menu', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Privacy' }).click()
+  await expect(page).toHaveURL(/#privacy$/)
+  await expect(page.getByRole('heading', { name: 'You decide where it lives.' })).toBeInViewport()
+  await expect(page.getByRole('menu')).toBeHidden()
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Download' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: /Get Caedora for/ })).toBeVisible()
+})
+
+test('product screenshots follow the theme and the screen size', async ({ page }) => {
+  const shown = () => page.getByRole('button', { name: /Enlarge A map/ }).getByRole('img')
+    .evaluate(image => decodeURIComponent((image as HTMLImageElement).currentSrc))
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto('/')
+  await page.getByRole('button', { name: /Enlarge A map/ }).scrollIntoViewIfNeeded()
+  await expect.poll(shown).toContain('/landing/graph.webp')
+  await page.getByRole('button', { name: 'Toggle theme' }).click()
+  await page.getByRole('button', { name: 'Toggle theme' }).click()
+  await expect.poll(shown).toContain('/landing/graph-dark.webp')
+  await page.setViewportSize({ width: 375, height: 740 })
+  await expect.poll(shown).toContain('/landing/graph-phone-dark.webp')
+})
+
 test('start now opens the browser vault dialog', async ({ page }) => {
   await page.goto('/')
 

@@ -40,7 +40,9 @@ export const metadata: Metadata = {
     type: 'website',
     url: 'https://caedora.app',
     siteName: 'Caedora',
+    locale: 'en_GB',
   },
+  twitter: { card: 'summary_large_image' },
 }
 
 export default function RootLayout({
@@ -66,6 +68,10 @@ export default function RootLayout({
 
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Marks the desktop app before the first paint, so it never flashes the product page. */}
+        <script dangerouslySetInnerHTML={{ __html: "if(window.caedoraDesktop)document.documentElement.dataset.desktop=''" }} />
+      </head>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         {isClerkConfigured() ? (
           <ClerkProvider appearance={caedoraClerkAppearance}>{app}</ClerkProvider>

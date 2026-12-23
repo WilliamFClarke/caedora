@@ -24,6 +24,7 @@ export function DatasetView({
   title,
   description,
   viewToggle,
+  statusButton,
   onStartWorkout,
 }: {
   path: string
@@ -31,6 +32,7 @@ export function DatasetView({
   title: string
   description?: string
   viewToggle?: ReactNode
+  statusButton?: ReactNode
   onStartWorkout?: () => void
 }) {
   const dataset = useMemo(() => parseDataset(path, raw), [path, raw])
@@ -47,6 +49,7 @@ export function DatasetView({
         <ViewHeader
           title={title}
           description={description}
+          statusButton={statusButton}
           actions={
             <>
               {onStartWorkout && isWorkoutDataset(dataset) && (

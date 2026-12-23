@@ -1,8 +1,9 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Clock, RefreshCw, ToggleLeft, ToggleRight } from 'lucide-react'
+import { ArrowLeft, Clock, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import { useSettings } from '@/lib/settings-context'
 import { SYNC_INTERVAL_OPTIONS } from '@/lib/settings'
 import { cn } from '@/lib/utils'
@@ -43,27 +44,19 @@ export default function SettingsPage() {
 
         <div className="border-border flex flex-col gap-px overflow-hidden rounded-lg border">
           {/* Auto toggle */}
-          <button
-            type="button"
-            onClick={() =>
-              updateSettings({
-                syncMode: settings.syncMode === 'auto' ? 'manual' : 'auto',
-              })
-            }
-            className="bg-card hover:bg-accent/50 flex items-center justify-between px-4 py-3 transition-colors"
-          >
-            <div className="flex flex-col gap-0.5 text-left">
+          <label className="bg-card flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
+            <span className="flex flex-col gap-0.5 text-left">
               <span className="text-sm font-medium">Auto-sync</span>
               <span className="text-muted-foreground text-xs">
                 Automatically save and commit changes while you type.
               </span>
-            </div>
-            {settings.syncMode === 'auto' ? (
-              <ToggleRight className="text-primary size-6 shrink-0" />
-            ) : (
-              <ToggleLeft className="text-muted-foreground size-6 shrink-0" />
-            )}
-          </button>
+            </span>
+            <Switch
+              checked={settings.syncMode === 'auto'}
+              onCheckedChange={(checked) => updateSettings({ syncMode: checked ? 'auto' : 'manual' })}
+              aria-label="Auto-sync"
+            />
+          </label>
 
           {/* Sync interval — only shown when auto is on */}
           {settings.syncMode === 'auto' && (
@@ -91,10 +84,11 @@ export default function SettingsPage() {
               </div>
               <p className="text-muted-foreground text-xs">
                 <strong className="text-foreground">GitHub vaults:</strong> each sync creates a
-                commit. Lower intervals = more commits in your repo history.
+                commit. Shorter intervals mean more
+                commits in your repository history.
                 <br />
-                <strong className="text-foreground">Local vaults:</strong> the file is saved every
-                ~1 s regardless; this controls how often a git commit is made.
+                <strong className="text-foreground">Local vaults:</strong> the file is saved about
+                once a second regardless; this controls how often a git commit is made.
               </p>
             </div>
           )}

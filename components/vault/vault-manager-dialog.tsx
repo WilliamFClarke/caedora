@@ -77,7 +77,7 @@ export function VaultManagerDialog({
         <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] overflow-hidden gap-0 p-0 sm:max-w-5xl [&>button]:top-3 [&>button]:right-3">
           <DialogTitle className="sr-only">Manage vaults</DialogTitle>
           <SavedVaultList
-            className="h-[min(720px,calc(100dvh-1rem))] min-h-0 rounded-none border-0"
+            className="max-h-[calc(100dvh-1rem)] min-h-0 h-auto md:h-[min(720px,calc(100dvh-1rem))] rounded-none border-0"
             vaults={vaults}
             activeVaultId={activeVaultId}
             switchingVaultId={switchingVaultId}

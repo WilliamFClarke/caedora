@@ -38,6 +38,9 @@ class MemoryProvider implements VaultProvider {
     this.files.delete(path)
   }
 
+  listTree() {
+    return this.listFiles()
+  }
   async listFiles(): Promise<FileEntry[]> {
     return [...this.files.keys()].map((path) => ({
       path,

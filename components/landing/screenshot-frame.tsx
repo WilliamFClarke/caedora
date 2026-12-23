@@ -1,7 +1,8 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import Image from 'next/image'
+import Image, { getImageProps } from 'next/image'
+import { useTheme } from 'next-themes'
 import { ChartNoAxesCombined, FileText, Maximize2, Network, Search, X } from 'lucide-react'
 
 const slides = [
@@ -11,7 +12,7 @@ const slides = [
     caption: 'Write in a visual editor. Keep the original Markdown, tags and links.' },
   { id: 'search', label: 'Related', icon: Search, alt: 'Related search showing links and tags shared by coastal field notes',
     caption: 'See why each suggestion belongs, from a backlink to a shared tag.' },
-  { id: 'dashboard', label: 'Dashboard', icon: ChartNoAxesCombined, alt: 'A portfolio dashboard with monthly changes and a chart',
+  { id: 'dashboard', label: 'Dashboard', icon: ChartNoAxesCombined, alt: 'A fitness dashboard with progress figures and charts',
     caption: 'Turn tables in your notes into charts and summaries that update with the data.' },
 ] as const
 
@@ -29,7 +30,7 @@ export function ProductTour() {
         ))}
       </div>
       <div className="tour-stage relative">
-        <ScreenshotFrame name={slide.id} alt={slide.alt} priority />
+        <ScreenshotFrame name={slide.id} alt={slide.alt} phone={[780, 1160]} sizes="(max-width: 1152px) 100vw, 1100px" />
       </div>
       <p className="text-muted-foreground mx-auto mt-6 max-w-xl text-balance text-sm leading-relaxed sm:text-base" aria-live="polite">
         {slide.caption}
@@ -38,22 +39,43 @@ export function ProductTour() {
   )
 }
 
-export function ScreenshotFrame({ name, alt, priority = false }: {
+interface Shot {
   name: string
   alt: string
-  priority?: boolean
-}) {
+  width?: number
+  height?: number
+  /** Size of the portrait capture for phones, where the desktop one is too small to read. */
+  phone?: readonly [width: number, height: number]
+  sizes?: string
+}
+
+/** Light and dark captures. The one the theme hides stays lazy, so it is never downloaded. */
+function ThemedShot({ name, alt, width = 2440, height = 1580, phone, sizes }: Shot) {
+  return (['', '-dark'] as const).map((theme) => {
+    const wide = getImageProps({ src: `/landing/${name}${theme}.webp`, alt, width, height, sizes }).props
+    const tall = phone && getImageProps({
+      src: `/landing/${name}-phone${theme}.webp`, alt: '', width: phone[0], height: phone[1], sizes: '100vw',
+    }).props
+    return (
+      <picture key={name + theme} className={theme ? 'hidden dark:block' : 'dark:hidden'}>
+        {tall && <source media="(max-width: 639px)" srcSet={tall.srcSet} sizes={tall.sizes} width={tall.width} height={tall.height} />}
+        <img {...wide} alt={alt} className="tour-image block h-auto w-full" />
+      </picture>
+    )
+  })
+}
+
+export function ScreenshotFrame({ sizes = '(max-width: 1024px) 100vw, 640px', ...shot }: Shot) {
+  const { name, alt, width = 2440, height = 1580 } = shot
   const [expanded, setExpanded] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
-  const src = '/landing/' + name + '.webp'
+  const dark = useTheme().resolvedTheme === 'dark'
   return (
     <>
       <button type="button" aria-label={'Enlarge ' + alt} onClick={() => { setExpanded(true); dialog.current?.showModal() }}
         className="product-frame group relative block w-full cursor-zoom-in overflow-hidden text-left">
-        <Image key={src} src={src} alt={alt} width={2440} height={1580} priority={priority}
-          sizes={priority ? '(max-width: 1152px) 100vw, 1100px' : '(max-width: 1024px) 100vw, 640px'}
-          className="tour-image block h-auto w-full" />
-        <span className="absolute right-3 bottom-3 grid size-9 place-items-center rounded-full bg-black/70 text-white shadow-md transition-transform group-hover:scale-110">
+        <ThemedShot {...shot} sizes={sizes} />
+        <span className="absolute right-3 bottom-3 grid size-9 place-items-center rounded-full bg-black/60 text-white opacity-80 shadow-md backdrop-blur transition group-hover:scale-110 group-hover:opacity-100">
           <Maximize2 className="size-4" />
         </span>
       </button>
@@ -66,7 +88,7 @@ export function ScreenshotFrame({ name, alt, priority = false }: {
           </button>
         </div>
         <div className="max-w-[96vw] overflow-auto overscroll-contain">
-          {expanded && <Image src={src} width={2440} height={1580} alt={alt} unoptimized
+          {expanded && <Image src={`/landing/${name}${dark ? '-dark' : ''}.webp`} width={width} height={height} alt={alt} unoptimized
             className="w-[min(94vw,132dvh)] max-w-none min-w-[800px]" />}
         </div>
       </dialog>

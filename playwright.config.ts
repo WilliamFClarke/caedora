@@ -29,7 +29,7 @@ export default defineConfig({
     { name: 'api', testDir: './tests/api', use: { baseURL: `http://localhost:${port}` } },
     {
       name: 'mobile-webkit',
-      testMatch: /(?:mobile-workspace|dashboard-mobile)\.spec\.ts$/,
+      testMatch: /(?:mobile-workspace|dashboard-mobile|visual-polish)\.spec\.ts$/,
       use: { ...devices['iPhone 13'] },
     },
     {

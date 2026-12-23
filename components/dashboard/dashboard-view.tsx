@@ -39,6 +39,13 @@ const GRID: Record<number, string> = {
   4: 'grid-cols-1 @xl/dashboard:grid-cols-2 @5xl/dashboard:grid-cols-4',
 }
 
+/** Rows made only of stat cards sit two to a line on phones instead of filling the screen one by one. */
+const STAT_GRID: Record<number, string> = {
+  2: 'grid-cols-2',
+  3: 'grid-cols-2 @3xl/dashboard:grid-cols-3',
+  4: 'grid-cols-2 @5xl/dashboard:grid-cols-4',
+}
+
 /** Where an item lives in the YAML: its row and its position in that row's items list. */
 type ItemAt = { row: number; item: number }
 
@@ -51,6 +58,7 @@ export function DashboardView({
   refreshKey,
   versions,
   viewToggle,
+  statusButton,
   datasets = [],
   onBodyChange,
 }: {
@@ -64,6 +72,7 @@ export function DashboardView({
   /** Each file's version; when one this dashboard read changes, it is read again. */
   versions?: Record<string, string>
   viewToggle?: ReactNode
+  statusButton?: ReactNode
   /** Datasets in the vault, offered by Add element. */
   datasets?: DatasetChoice[]
   /** Receives the rewritten Markdown body after a layout edit. */
@@ -148,18 +157,19 @@ export function DashboardView({
   const empty = spec.rows.length === 0 && (!hasBlock || spec.issues.length <= 1)
 
   return (
-    <div id={id} tabIndex={-1} data-testid="dashboard-view" className="bg-muted/25 @container/dashboard h-full overflow-x-hidden overflow-y-auto">
+    <div id={id} tabIndex={-1} data-testid="dashboard-view" className="bg-muted/50 dark:bg-background @container/dashboard h-full overflow-x-hidden overflow-y-auto">
       <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-6 sm:px-6">
         <ViewHeader
           title={title}
           description={description}
+          statusButton={statusButton}
           meta={data && <DataFreshness data={data} />}
           actions={
             <>
               {onBodyChange && (
-                <Button type="button" size="sm" variant="outline" className="h-8" onClick={() => setAdding(true)}>
+                <Button type="button" size="sm" variant="outline" className="h-8" aria-label="Add element" onClick={() => setAdding(true)}>
                   <Plus className="size-4" />
-                  Add element
+                  <span>Add<span className="max-sm:hidden"> element</span></span>
                 </Button>
               )}
               {canEdit && (
@@ -168,10 +178,11 @@ export function DashboardView({
                   size="sm"
                   variant={editing ? 'default' : 'outline'}
                   className="h-8"
+                  aria-label={editing ? 'Done' : 'Edit layout'}
                   onClick={() => setEditing((value) => !value)}
                 >
                   {editing ? <Check className="size-4" /> : <LayoutGrid className="size-4" />}
-                  {editing ? 'Done' : 'Edit layout'}
+                  {editing ? 'Done' : <span>Edit<span className="max-sm:hidden"> layout</span></span>}
                 </Button>
               )}
               {viewToggle}
@@ -212,10 +223,10 @@ export function DashboardView({
         ) : (
           <>
             {sections.length > 1 && (
-              <nav aria-label="Dashboard sections" className="bg-background/95 sticky top-0 z-20 flex items-center justify-between gap-3 border-b py-2 backdrop-blur">
+              <nav aria-label="Dashboard sections" className="bg-background/85 sticky top-0 z-20 -mx-4 flex items-center justify-between gap-3 border-y px-4 py-1.5 backdrop-blur sm:-mx-6 sm:px-6">
                 <select
                   aria-label="Jump to section"
-                  className="bg-card min-w-0 rounded-lg border px-3 py-2 text-sm font-medium shadow-xs"
+                  className="bg-card min-w-0 rounded-lg border h-8 px-2 text-sm font-medium"
                   value=""
                   onChange={(event) => {
                     const heading = document.getElementById(event.target.value)
@@ -276,7 +287,7 @@ function DashboardRowView({
 }) {
   const results = useRowResults(row, data)
   return (
-    <div className={cn('grid gap-4 [&>*]:min-w-0', GRID[row.columns] ?? GRID[1])}>
+    <div className={cn('grid gap-4 [&>*]:min-w-0', row.items.length > 1 && results.every((result) => result.kind === 'stat') && row.columns > 1 ? STAT_GRID[row.columns] : GRID[row.columns] ?? GRID[1])}>
       {row.section && (
         <h2 id={headingId} tabIndex={-1} className="col-span-full mt-3 flex scroll-mt-16 items-center gap-4 text-lg font-semibold tracking-tight after:h-px after:flex-1 after:bg-border">
           {row.section}

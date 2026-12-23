@@ -43,6 +43,11 @@ export class ElectronLocalProvider implements VaultProvider {
     return api().vault.deleteFile(this.rootPath, path)
   }
 
+  /** listFiles already returns every level. */
+  listTree(): Promise<FileEntry[]> {
+    return this.listFiles()
+  }
+
   renamePath(from: string, to: string): Promise<void> {
     return api().vault.renamePath(this.rootPath, from, to)
   }

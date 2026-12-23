@@ -232,7 +232,7 @@ export function RichTextEditorDemo({
   return (
     <div
       className={cn(
-        "relative flex h-full w-full flex-col overflow-hidden border bg-card",
+        "relative flex h-full w-full flex-col overflow-hidden border bg-background",
         className
       )}
     >
@@ -244,7 +244,7 @@ export function RichTextEditorDemo({
           wrapper, not on the ProseMirror element. Detect that and move the
           cursor to the end so the user can start typing immediately. */}
       <div
-        className="min-h-0 w-full min-w-full flex-1 cursor-text overflow-y-auto sm:p-6"
+        className="min-h-0 w-full min-w-full flex-1 cursor-text overflow-y-auto pb-[env(safe-area-inset-bottom)] sm:p-6"
         onClick={(e) => {
           if (editor.view.dom.contains(e.target as Node)) return;
           editor.commands.focus("end");

@@ -13,8 +13,6 @@ import {
   Palette,
   Server,
   SlidersHorizontal,
-  ToggleLeft,
-  ToggleRight,
   Trash2,
   Type,
   UserRound,
@@ -34,6 +32,7 @@ import {
   ItemGroup,
   ItemTitle,
 } from '@/components/ui/item'
+import { Switch } from '@/components/ui/switch'
 import { Separator } from '@/components/ui/separator'
 import { ModeToggle } from '@/components/mode-toggle'
 import { Input } from '@/components/ui/input'
@@ -93,10 +92,12 @@ export function SettingsDialog({
   const isDesktop = Boolean(getDesktopApi())
   const visibleSections = useMemo(
     () =>
-      sections.map((group) => ({
-        ...group,
-        items: group.items.filter((item) => isDesktop || item.id !== 'ai'),
-      })),
+      sections
+        .map((group) => ({
+          ...group,
+          items: group.items.filter((item) => isDesktop || item.id !== 'ai'),
+        }))
+        .filter((group) => group.items.length > 0),
     [isDesktop]
   )
   const flatVisibleSections = useMemo(
@@ -117,7 +118,7 @@ export function SettingsDialog({
       <DialogContent className="flex h-[100dvh] max-h-none w-screen max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-[calc(100dvh-1rem)] sm:w-[calc(100vw-1rem)] sm:rounded-lg md:h-[88vh] md:w-[96vw] md:max-w-[1320px] [&>button]:top-3 [&>button]:right-3 sm:[&>button]:top-4 sm:[&>button]:right-4">
         <DialogTitle className="sr-only">Settings</DialogTitle>
         <DialogDescription className="sr-only">
-          Configure Caedora account links, sync behavior, editor preferences,
+          Configure Caedora account links, sync behaviour, editor preferences,
           appearance, keyboard shortcuts, and desktop assistant settings.
         </DialogDescription>
         <div className="grid min-h-0 flex-1 grid-rows-[auto_1fr] md:grid-cols-[300px_1fr] md:grid-rows-none">
@@ -211,7 +212,7 @@ function GeneralSettings() {
           </ItemActions>
         </Item>
         <Separator />
-        <Item>
+        <Item className="flex-row items-center [&>[data-slot=item-actions]]:w-auto">
           <ItemContent>
             <ItemTitle>Auto-sync</ItemTitle>
             <ItemDescription>
@@ -219,22 +220,11 @@ function GeneralSettings() {
             </ItemDescription>
           </ItemContent>
           <ItemActions>
-            <button
-              type="button"
-              onClick={() =>
-                updateSettings({
-                  syncMode: settings.syncMode === 'auto' ? 'manual' : 'auto',
-                })
-              }
-              className="text-muted-foreground hover:text-foreground"
+            <Switch
+              checked={settings.syncMode === 'auto'}
+              onCheckedChange={(checked) => updateSettings({ syncMode: checked ? 'auto' : 'manual' })}
               aria-label="Toggle auto-sync"
-            >
-              {settings.syncMode === 'auto' ? (
-                <ToggleRight className="text-primary size-7" />
-              ) : (
-                <ToggleLeft className="size-7" />
-              )}
-            </button>
+            />
           </ItemActions>
         </Item>
         <Separator />
@@ -245,7 +235,7 @@ function GeneralSettings() {
               Controls how often changes are committed when auto-sync is enabled.
             </ItemDescription>
           </ItemContent>
-          <ItemActions className="flex-wrap justify-end">
+          <ItemActions className="flex-wrap sm:justify-end">
             {SYNC_INTERVAL_OPTIONS.map(({ label, ms }) => (
               <Button
                 key={ms}
@@ -261,7 +251,7 @@ function GeneralSettings() {
           </ItemActions>
         </Item>
         <Separator />
-        <Item>
+        <Item className="flex-row items-center [&>[data-slot=item-actions]]:w-auto">
           <ItemContent>
             <ItemTitle>Search hidden folders</ItemTitle>
             <ItemDescription>
@@ -269,22 +259,11 @@ function GeneralSettings() {
             </ItemDescription>
           </ItemContent>
           <ItemActions>
-            <button
-              type="button"
-              onClick={() =>
-                updateSettings({ searchHiddenFolders: !settings.searchHiddenFolders })
-              }
-              className="text-muted-foreground hover:text-foreground"
-              role="switch"
-              aria-checked={settings.searchHiddenFolders}
+            <Switch
+              checked={settings.searchHiddenFolders}
+              onCheckedChange={(checked) => updateSettings({ searchHiddenFolders: checked })}
               aria-label="Search hidden folders"
-            >
-              {settings.searchHiddenFolders ? (
-                <ToggleRight className="text-primary size-7" />
-              ) : (
-                <ToggleLeft className="size-7" />
-              )}
-            </button>
+            />
           </ItemActions>
         </Item>
         {settings.syncMode === 'manual' && (
@@ -881,7 +860,7 @@ function AppearanceSettings() {
       {isDesktop && (
         <>
           <Separator />
-          <Item>
+          <Item className="flex-row items-center [&>[data-slot=item-actions]]:w-auto">
             <ItemContent>
               <ItemTitle>Desktop transparency</ItemTitle>
               <ItemDescription>
@@ -889,22 +868,11 @@ function AppearanceSettings() {
               </ItemDescription>
             </ItemContent>
             <ItemActions>
-              <button
-                type="button"
-                onClick={() =>
-                  updateSettings({
-                    desktopTransparencyEnabled: !settings.desktopTransparencyEnabled,
-                  })
-                }
-                className="text-muted-foreground hover:text-foreground"
+              <Switch
+                checked={settings.desktopTransparencyEnabled}
+                onCheckedChange={(checked) => updateSettings({ desktopTransparencyEnabled: checked })}
                 aria-label="Toggle desktop transparency"
-              >
-                {settings.desktopTransparencyEnabled ? (
-                  <ToggleRight className="text-primary size-7" />
-                ) : (
-                  <ToggleLeft className="size-7" />
-                )}
-              </button>
+              />
             </ItemActions>
           </Item>
         </>

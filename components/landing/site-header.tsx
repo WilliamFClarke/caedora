@@ -1,64 +1,36 @@
-'use client'
-
 import Link from 'next/link'
 import Image from 'next/image'
 import { Github } from 'lucide-react'
 import { AccountLink } from '@/components/account/account-link'
 import { ModeToggle } from '@/components/mode-toggle'
+import { MobileNav } from './mobile-nav'
 import { REPOSITORY_URL } from '@/lib/downloads'
+
+const LINKS = [
+  { href: '/#features', label: 'Features' },
+  { href: '/#okf', label: 'OKF' },
+  { href: '/#templates', label: 'Templates' },
+  { href: '/#privacy', label: 'Privacy' },
+  { href: '/#argus', label: 'Argus AI' },
+  { href: '/#pricing', label: 'Pricing' },
+  { href: '/download', label: 'Download' },
+] as const
 
 export function SiteHeader() {
   return (
     <header className="border-border/60 bg-background/80 sticky top-0 z-40 w-full border-b backdrop-blur">
       <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2">
-          <Image src="/caedora-logo.png" alt="" width={22} height={22} priority />
+          <Image src="/caedora-logo.png" alt="" width={28} height={28} priority />
           <span className="text-base font-semibold tracking-tight">Caedora</span>
         </Link>
 
         <nav className="hidden items-center gap-7 text-sm md:flex">
-          <Link
-            href="/#features"
-            className="text-muted-foreground hover:text-foreground transition"
-          >
-            Features
-          </Link>
-          <Link
-            href="/#okf"
-            className="text-muted-foreground hover:text-foreground transition"
-          >
-            OKF
-          </Link>
-          <Link
-            href="/#templates"
-            className="text-muted-foreground hover:text-foreground transition"
-          >
-            Templates
-          </Link>
-          <Link
-            href="/#privacy"
-            className="text-muted-foreground hover:text-foreground transition"
-          >
-            Privacy
-          </Link>
-          <Link
-            href="/#argus"
-            className="text-muted-foreground hover:text-foreground transition"
-          >
-            Argus AI
-          </Link>
-          <Link
-            href="/#pricing"
-            className="text-muted-foreground hover:text-foreground transition"
-          >
-            Pricing
-          </Link>
-          <Link
-            href="/download"
-            className="text-muted-foreground hover:text-foreground transition"
-          >
-            Download
-          </Link>
+          {LINKS.map(({ href, label }) => (
+            <Link key={href} href={href} className="text-muted-foreground hover:text-foreground transition">
+              {label}
+            </Link>
+          ))}
         </nav>
 
         <div className="flex items-center gap-1">
@@ -74,6 +46,7 @@ export function SiteHeader() {
             <Github className="size-4" />
           </a>
           <ModeToggle />
+          <MobileNav links={LINKS} />
         </div>
       </div>
     </header>
