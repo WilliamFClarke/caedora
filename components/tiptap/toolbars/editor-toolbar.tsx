@@ -53,7 +53,7 @@ export const EditorToolbar = ({ editor, actions }: { editor: Editor; actions?: R
           >
             <div
               ref={toolsRowRef}
-              className="flex min-w-0 flex-1 basis-0 items-center gap-0.5 overflow-hidden"
+              className="flex min-w-0 flex-1 basis-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]"
             >
               <PrimarySidebarControls />
 
@@ -198,7 +198,7 @@ function ResponsiveOverflowToolbar({ collapseLevel }: { collapseLevel: number })
       <DropdownMenuContent
         align="end"
         sideOffset={8}
-        className="max-h-[min(28rem,calc(100vh-5rem))] w-[min(22rem,calc(100vw-1rem))] overflow-y-auto p-2"
+        className="max-h-[min(28rem,calc(100dvh-5rem))] w-[min(22rem,calc(100vw-1rem))] overflow-y-auto p-2"
       >
         <OverflowSection label="History" hidden={collapseLevel < 15}>
           <span className={showAt(collapseLevel, 16)}><UndoToolbar /></span>

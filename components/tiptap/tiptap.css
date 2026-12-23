@@ -67,7 +67,7 @@
   --editor-text-orange: hsl(24 95% 53%);
   --editor-text-yellow: hsl(48 96% 53%);
   --editor-text-green: hsl(142 71% 45%);
-  --editor-text-blue: hsl(221 83% 53%);
+  --editor-text-blue: hsl(214 100% 74%);
   --editor-text-purple: hsl(269 97% 85%);
   --editor-text-pink: hsl(336 80% 58%);
   --editor-text-red: hsl(0 84% 60%);
@@ -489,4 +489,14 @@ ul.tiptap-task-list li.tiptap-task-item > div > p {
 ul.tiptap-task-list li.tiptap-task-item[data-checked="true"] > div {
   color: var(--editor-text-gray);
   text-decoration: line-through;
+}
+
+/* Keep wide tables and code independently scrollable inside a narrow note. */
+.ProseMirror .tableWrapper {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.ProseMirror :is(p, li, h1, h2, h3, h4, h5, h6) {
+  overflow-wrap: anywhere;
 }

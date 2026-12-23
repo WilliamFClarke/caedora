@@ -69,7 +69,7 @@ export function SavedVaultList({
   return (
     <section
       className={cn(
-        'bg-background text-foreground grid min-h-[min(720px,calc(100dvh-1rem))] w-full min-w-0 overflow-hidden rounded-lg border md:grid-cols-[minmax(220px,36%)_minmax(360px,1fr)]',
+        'bg-background text-foreground grid h-[min(720px,calc(100dvh-1rem))] w-full min-w-0 grid-cols-1 overflow-y-auto overscroll-contain max-md:auto-rows-max md:overflow-hidden rounded-lg border md:grid-cols-[minmax(220px,36%)_minmax(360px,1fr)]',
         className
       )}
     >
@@ -89,7 +89,7 @@ export function SavedVaultList({
           />
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 md:max-h-none md:px-3 md:pb-5">
+        <div className="min-h-0 flex-1 md:overflow-y-auto px-2 pb-3 md:max-h-none md:px-3 md:pb-5">
           {vaults.length > 0 ? (
             <div className="flex flex-col gap-1">
               {vaults.map((vault) => {
@@ -230,24 +230,24 @@ export function SavedVaultList({
         </div>
       </aside>
 
-      <div className="order-2 flex min-h-0 min-w-0 flex-col items-center justify-center overflow-y-auto p-5 md:p-8">
-        <div className="flex w-full max-w-xl flex-col items-center">
+      <div className="order-2 flex min-h-0 min-w-0 flex-col items-center p-3 md:overflow-y-auto md:p-8">
+        <div className="my-auto flex w-full max-w-xl shrink-0 flex-col items-center">
           <Image
             src="/caedora-logo.png"
             alt=""
             width={88}
             height={88}
             priority
-            className="size-20 rounded-2xl md:size-24"
+            className="hidden rounded-2xl md:block md:size-24"
           />
-          <h2 className="mt-4 text-center text-3xl font-semibold leading-tight md:text-4xl">
+          <h2 className="hidden text-center text-3xl md:mt-4 md:block font-semibold leading-tight md:text-4xl">
             Caedora
           </h2>
-          <p className="text-muted-foreground mt-1 text-center text-sm">
+          <p className="text-muted-foreground mt-1 hidden text-center text-sm md:block">
             Offline OKF vaults
           </p>
 
-          <div className="mt-8 w-full rounded-xl bg-muted/45 p-4 md:p-5">
+          <div className="w-full rounded-xl bg-muted/45 px-4 md:mt-8 md:p-5">
             {onCreateVault && (
               <LauncherAction
                 title={createVaultLabel}

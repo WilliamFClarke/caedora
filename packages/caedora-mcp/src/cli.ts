@@ -85,7 +85,7 @@ The server speaks stdio. Example MCP configuration:
     "mcpServers": {
       "caedora": {
         "command": "npx",
-        "args": ["-y", "caedora-mcp", "--bundle", "/path/to/bundle"]
+        "args": ["-y", "caedora-mcp", "--bundle", "/path/to/bundle", "--read-only"]
       }
     }
   }

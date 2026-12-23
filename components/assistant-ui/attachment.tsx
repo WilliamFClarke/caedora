@@ -67,6 +67,8 @@ type AttachmentPreviewProps = {
 const AttachmentPreview: FC<AttachmentPreviewProps> = ({ src }) => {
   const [isLoaded, setIsLoaded] = useState(false);
   return (
+    // Private blob previews must stay in the browser, outside the image optimizer.
+    // eslint-disable-next-line @next/next/no-img-element
     <img
       src={src}
       alt="Attachment preview"

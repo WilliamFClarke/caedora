@@ -271,7 +271,6 @@ export async function refreshGitHubAppSession(
   session: GitHubCredentials
 ): Promise<GitHubCredentials | null> {
   if (!session.refreshToken) return null
-  const consumed = session.refreshToken
   const auth = new GitHubAuth(session, {
     load: async () => (await loadGitHubAppSession()) ?? session,
     save: (next, old) => rotateGitHubAppCredentials(old, next),

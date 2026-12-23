@@ -91,7 +91,7 @@ export function TemplateBrowserDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[86vh] max-h-none w-[96vw] max-w-[1120px] flex-col gap-0 overflow-hidden p-0 sm:max-w-[1120px]">
+      <DialogContent className="flex h-[92dvh] w-[96vw] max-w-[1120px] flex-col gap-0 overflow-hidden p-0 sm:max-w-[1120px]">
         <DialogTitle className="sr-only">Browse templates</DialogTitle>
         {selected ? (
           <TemplateDetail
@@ -109,7 +109,7 @@ export function TemplateBrowserDialog({
           />
         ) : (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="border-b px-5 py-5 pr-12">
+            <div className="shrink-0 border-b px-3 py-3 pr-12 sm:pl-5">
               <div className="mx-auto max-w-xl">
                 <div className="relative">
                   <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
@@ -129,7 +129,8 @@ export function TemplateBrowserDialog({
                     value={repo}
                     onChange={(e) => setRepo(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && void loadRepo()}
-                    placeholder="Load public template repo"
+                    aria-label="Public template repository"
+                    placeholder="owner/repo"
                     className="h-9 pl-10"
                   />
                 </div>
@@ -139,7 +140,7 @@ export function TemplateBrowserDialog({
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto p-5">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5">
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {templates.map((template) => (
                   <TemplateCard
@@ -241,7 +242,7 @@ function TemplateDetail({
           <Badge variant="secondary">{template.category}</Badge>
         </div>
         <p className="text-muted-foreground mt-3 text-sm leading-6">{template.description}</p>
-        <a href={`https://github.com/${template.repository}`} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-foreground mt-3 inline-flex items-center gap-1 text-xs">
+        <a href={`https://github.com/${template.repository}`} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-foreground mt-3 inline-flex max-w-full items-center [overflow-wrap:anywhere] gap-1 text-xs">
           {template.repository}
           <ExternalLink className="size-3" />
         </a>

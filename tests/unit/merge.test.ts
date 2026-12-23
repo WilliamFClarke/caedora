@@ -100,6 +100,20 @@ test.describe('GitHubProvider.writeFile', () => {
     globalThis.fetch = realFetch
   })
 
+  test('loads large notes by revision and preserves special characters in filenames', async () => {
+    const urls: string[] = []
+    globalThis.fetch = async url => {
+      urls.push(String(url))
+      return Response.json(urls.length === 1
+        ? { sha: 'revision', encoding: 'none', content: '' }
+        : { encoding: 'base64', content: Buffer.from('large note').toString('base64') })
+    }
+    const provider = new GitHubProvider('token', 'owner', 'vault')
+    expect(await provider.readFile('work/plan #1?.md')).toBe('large note')
+    expect(urls[0]).toMatch(/contents\/work\/plan%20%231%3F.md$/)
+    expect(urls[1]).toMatch(/git\/blobs\/revision$/)
+  })
+
   test('reports a 409 as a conflict carrying the newest remote text', async () => {
     const remote = DECISIONS.replace('| TSM_US_EQ | buy | proposed |', '| TSM_US_EQ | buy | placed |')
     const calls: Array<{ method: string; cache?: RequestCache }> = []

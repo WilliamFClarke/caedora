@@ -23,6 +23,7 @@ interface GHContent {
   size: number
   sha: string
   content: string
+  encoding?: string
 }
 
 export class GitHubNodeProvider implements VaultProvider {
@@ -41,11 +42,23 @@ export class GitHubNodeProvider implements VaultProvider {
   }
 
   async readFile(path: string): Promise<string> {
-    const res = await fetch(`${this.base}/contents/${encodeURI(path)}`, {
+    const res = await fetch(`${this.base}/contents/${path.split('/').map(encodeURIComponent).join('/')}`, {
       headers: apiHeaders(this.token),
     })
+    if (res.status === 404) {
+      this.shaCache.delete(path)
+      throw Object.assign(new Error('Missing concept: ' + path), { code: 'ENOENT' })
+    }
     if (!res.ok) throw new Error(`GitHub: failed to read ${path} (${res.status})`)
     const data = (await res.json()) as GHContent
+    if (Array.isArray(data)) throw new Error('Expected a file: ' + path)
+    // Large contents responses omit the body. Read the same revision by SHA.
+    if (data.encoding === 'none') {
+      const blob = await fetch(`${this.base}/git/blobs/${data.sha}`, { headers: apiHeaders(this.token) })
+      if (!blob.ok) throw new Error('Could not load GitHub blob for ' + path)
+      data.content = (await blob.json()).content
+      if (!data.content) throw new Error('Missing GitHub blob content for ' + path)
+    }
     this.shaCache.set(path, data.sha)
     return Buffer.from(data.content.replace(/\n/g, ''), 'base64').toString('utf8')
   }
@@ -57,7 +70,7 @@ export class GitHubNodeProvider implements VaultProvider {
       content: Buffer.from(content, 'utf8').toString('base64'),
     }
     if (sha) body.sha = sha
-    const res = await fetch(`${this.base}/contents/${encodeURI(path)}`, {
+    const res = await fetch(`${this.base}/contents/${path.split('/').map(encodeURIComponent).join('/')}`, {
       method: 'PUT',
       headers: apiHeaders(this.token),
       body: JSON.stringify(body),
@@ -69,7 +82,7 @@ export class GitHubNodeProvider implements VaultProvider {
 
   async listFiles(dir = ''): Promise<FileEntry[]> {
     const url = dir
-      ? `${this.base}/contents/${encodeURI(dir)}`
+      ? `${this.base}/contents/${dir.split('/').map(encodeURIComponent).join('/')}`
       : `${this.base}/contents`
     const res = await fetch(url, { headers: apiHeaders(this.token) })
     if (res.status === 404) {
@@ -88,30 +101,13 @@ export class GitHubNodeProvider implements VaultProvider {
   }
 
   async renamePath(from: string, to: string): Promise<void> {
-    const files = await this._listAllDescendantFiles(from)
-    if (files.length === 0) {
-      const content = await this.readFile(from)
-      await this.writeFile(to, content)
-      await this._deleteFile(from)
-      return
-    }
-    for (const filePath of files) {
-      const content = await this.readFile(filePath)
-      const newPath = `${to}${filePath.slice(from.length)}`
-      await this.writeFile(newPath, content)
-      await this._deleteFile(filePath)
-    }
+    const content = await this.readFile(from)
+    await this.writeFile(to, content)
+    await this._deleteFile(from)
   }
 
   async deletePath(path: string): Promise<void> {
-    const files = await this._listAllDescendantFiles(path)
-    if (files.length === 0) {
-      await this._deleteFile(path)
-      return
-    }
-    for (const filePath of files) {
-      await this._deleteFile(filePath)
-    }
+    await this._deleteFile(path)
   }
 
   async commit(): Promise<string> {
@@ -120,7 +116,7 @@ export class GitHubNodeProvider implements VaultProvider {
 
   private async _deleteFile(path: string): Promise<void> {
     const sha = this.shaCache.get(path) ?? (await this._fetchSha(path))
-    const res = await fetch(`${this.base}/contents/${encodeURI(path)}`, {
+    const res = await fetch(`${this.base}/contents/${path.split('/').map(encodeURIComponent).join('/')}`, {
       method: 'DELETE',
       headers: apiHeaders(this.token),
       body: JSON.stringify({ message: `Delete ${path}`, sha }),
@@ -130,31 +126,12 @@ export class GitHubNodeProvider implements VaultProvider {
   }
 
   private async _fetchSha(path: string): Promise<string> {
-    const res = await fetch(`${this.base}/contents/${encodeURI(path)}`, {
+    const res = await fetch(`${this.base}/contents/${path.split('/').map(encodeURIComponent).join('/')}`, {
       headers: apiHeaders(this.token),
     })
     if (!res.ok) throw new Error(`GitHub: failed to get SHA for ${path}`)
     const data = (await res.json()) as GHContent
     this.shaCache.set(path, data.sha)
     return data.sha
-  }
-
-  private async _listAllDescendantFiles(path: string): Promise<string[]> {
-    const out: string[] = []
-    const queue = [path]
-    while (queue.length > 0) {
-      const current = queue.shift()!
-      let entries: FileEntry[]
-      try {
-        entries = await this.listFiles(current)
-      } catch {
-        return out
-      }
-      for (const e of entries) {
-        if (e.type === 'dir') queue.push(e.path)
-        else out.push(e.path)
-      }
-    }
-    return out
   }
 }

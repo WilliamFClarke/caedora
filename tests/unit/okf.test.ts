@@ -261,3 +261,27 @@ test('OKF folder export zips files with valid headers and checksums', () => {
   // Known CRC-32 check value.
   expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926)
 })
+
+test('review scopes handle inbound links, missing destinations and combined filters', () => {
+  const a = concept('a.md', 'First', [], '[Second](/b.md)')
+  const b = concept('b.md', 'Second', [], '')
+  const c = concept('c.md', 'Third', ['work'], 'Review')
+  a.links = extractLinks('[Second](/b.md)', a.path)
+  c.links = extractLinks('[Self](/c.md) [Missing](/missing.md)', c.path)
+  c.status = 'draft'
+  b.stale = true
+  const catalog = { 'a.md': a, 'b.md': b, 'c.md': c }
+  expect(searchConcepts(catalog, '', 10, 'unlinked').map(hit => hit.concept)).toEqual([c])
+  expect(searchConcepts(catalog, '#work review', 10, 'draft')[0].concept).toBe(c)
+  expect(searchConcepts(catalog, '', 10, 'stale')[0].concept).toBe(b)
+})
+
+test('related notes rank links above shared tags and omit unrelated notes', () => {
+  const source = concept('a.md', 'Source', ['work'], '')
+  source.links = extractLinks('[Plan](/plan.md)', source.path)
+  const notes = [source, concept('idea.md', 'Idea', ['work'], ''), concept('plan.md', 'Plan', [], ''), concept('other.md', 'Other', [], '')]
+  const catalog = Object.fromEntries(notes.map(note => [note.path, note]))
+  expect(searchConcepts(catalog, '', 10, 'related', source.path).map(hit => hit.reason))
+    .toEqual(['Linked from this note', 'Shared #work'])
+  expect(searchConcepts(catalog, 'idea', 10, 'related', source.path)).toHaveLength(1)
+})

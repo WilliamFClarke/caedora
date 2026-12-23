@@ -17,8 +17,8 @@ import {
 	mergeAttributes,
 } from "@tiptap/react";
 import { Image, Link, Upload, Loader2, X } from "lucide-react";
-import { type FormEvent, useState } from "react";
-import { useImageUpload } from "@/hooks/use-image-upload";
+import { type FormEvent, useId, useState } from "react";
+import { imageTypes, useImageUpload } from "@/hooks/use-image-upload";
 import { cn } from "@/lib/utils";
 
 export interface ImagePlaceholderOptions {
@@ -77,7 +77,13 @@ export const ImagePlaceholder = Node.create<ImagePlaceholderOptions>({
 });
 
 function ImagePlaceholderComponent(props: NodeViewProps) {
-	const { editor, extension, selected } = props;
+	const { editor, selected } = props;
+	const inputId = useId();
+	const insertImage = (src: string, alt: string) => {
+		const from = props.getPos();
+		if (typeof from !== "number") return;
+		editor.chain().focus().insertContentAt({ from, to: from + props.node.nodeSize }, { type: "image", attrs: { src, alt } }).run();
+	};
 	const [isExpanded, setIsExpanded] = useState(false);
 	const [activeTab, setActiveTab] = useState<'upload' | 'url'>('upload');
 	const [url, setUrl] = useState("");
@@ -86,19 +92,13 @@ function ImagePlaceholderComponent(props: NodeViewProps) {
 	const [isDragActive, setIsDragActive] = useState(false);
 
 	const {
-		previewUrl,
 		fileInputRef,
 		handleFileChange,
-		handleRemove,
 		uploading,
 		error,
 	} = useImageUpload({
-		onUpload: (imageUrl) => {
-			editor.chain().focus().setImage({ 
-				src: imageUrl,
-				alt: altText || fileInputRef.current?.files?.[0]?.name
-			}).run();
-			handleRemove();
+		onUpload: (imageUrl, name) => {
+			insertImage(imageUrl, altText || name);
 			setIsExpanded(false);
 		},
 	});
@@ -145,7 +145,7 @@ function ImagePlaceholderComponent(props: NodeViewProps) {
 			return;
 		}
 		if (url) {
-			editor.chain().focus().setImage({ src: url, alt: altText }).run();
+			insertImage(url, altText);
 			setIsExpanded(false);
 			setUrl("");
 			setAltText("");
@@ -169,9 +169,9 @@ function ImagePlaceholderComponent(props: NodeViewProps) {
 							<Image className="h-6 w-6" />
 						</div>
 						<div className="text-center">
-							<p className="text-sm font-medium">Click to upload or drag and drop</p>
+							<p className="text-sm font-medium">Choose an image or enter a URL</p>
 							<p className="text-xs text-muted-foreground">
-								SVG, PNG, JPG or GIF
+								PNG, JPEG, WebP or GIF · up to 2 MB
 							</p>
 						</div>
 					</div>
@@ -212,57 +212,27 @@ function ImagePlaceholderComponent(props: NodeViewProps) {
 										error && "border-destructive bg-destructive/10"
 									)}
 								>
-									{previewUrl ? (
-										<div className="space-y-4">
-											<img
-												src={previewUrl}
-												alt="Preview"
-												className="mx-auto max-h-[200px] rounded-lg object-cover"
-											/>
-											<div className="space-y-2">
-												<Input
-													value={altText}
-													onChange={(e) => setAltText(e.target.value)}
-													placeholder="Alt text (optional)"
-												/>
-												<div className="flex justify-end gap-2">
-													<Button
-														variant="outline"
-														onClick={handleRemove}
-														disabled={uploading}
-													>
-														Remove
-													</Button>
-													<Button disabled={uploading}>
-														{uploading && (
-															<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-														)}
-														Upload
-													</Button>
-												</div>
-											</div>
-										</div>
-									) : (
+									{uploading ? <Loader2 className="mx-auto size-5 animate-spin" /> : (
 										<>
 											<input
 												ref={fileInputRef}
 												type="file"
-												accept="image/*"
+												accept={imageTypes}
 												onChange={handleFileChange}
 												className="hidden"
-												id="image-upload"
+												id={inputId}
 											/>
 											<label
-												htmlFor="image-upload"
+												htmlFor={inputId}
 												className="flex cursor-pointer flex-col items-center gap-4"
 											>
 												<Upload className="h-8 w-8 text-muted-foreground" />
 												<div>
 													<p className="text-sm font-medium">
-														Click to upload or drag and drop
+														Choose a file or drop it here to embed in this note
 													</p>
 													<p className="text-xs text-muted-foreground">
-														SVG, PNG, JPG or GIF
+														PNG, JPEG, WebP or GIF · up to 2 MB
 													</p>
 												</div>
 											</label>

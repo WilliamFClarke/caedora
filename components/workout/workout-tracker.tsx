@@ -29,6 +29,7 @@ import { parseDataset, type Dataset } from '@/lib/dataset'
 import { isWriteConflict } from '@/lib/storage/conflict'
 import type { VaultProvider } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { matchWorkout } from '@/lib/deep-link'
 import {
   commitDraft,
   dayOn,
@@ -53,6 +54,7 @@ import {
   lastSessionFor,
   localDate,
   nextSetNumber,
+  suggestLoad,
   parseEntry,
   removeDraftSet,
   restSecondsFor,
@@ -62,6 +64,7 @@ import {
   type DraftRun,
   type DraftSet,
   type LoggedSet,
+  type LoadSuggestion,
   type PlannedExercise,
   type WorkoutDraft,
   type WorkoutSources,
@@ -125,9 +128,15 @@ export function WorkoutTracker({
   vaultKey,
   datasetPaths,
   onLogChanged,
+  linkedWorkout = null,
+  onLinkChange,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** A planned workout a link asked for, by day value or label, shown first. */
+  linkedWorkout?: string | null
+  /** Called with the workout the tracker is on, so the address bar can link to it. */
+  onLinkChange?: (workout: string | null) => void
   provider: VaultProvider
   /** Identifies the vault, so each vault keeps its own workout in progress. */
   vaultKey: string
@@ -207,6 +216,13 @@ export function WorkoutTracker({
   }, [open, provider, pathsKey, vaultKey])
 
   const logPath = loaded.state === 'ready' ? loaded.sources.log.path : null
+
+  // The address bar names the workout in progress, else the one a link asked for.
+  const draftDay = draft?.day ?? null
+  useEffect(() => {
+    if (!open || loaded.state === 'loading') return
+    onLinkChange?.(draftDay ?? linkedWorkout ?? null)
+  }, [open, loaded.state, draftDay, linkedWorkout, onLinkChange])
 
   // Every change to the workout is written to the device straight away.
   const updateDraft = useCallback(
@@ -372,6 +388,7 @@ export function WorkoutTracker({
               )}
               {ready && stage !== 'saved' && (
                 <Picker
+                  linkedWorkout={linkedWorkout}
                   sources={loaded.sources}
                   log={log}
                   draft={draft}
@@ -481,6 +498,7 @@ function estimateMinutes(template: WorkoutTemplate): number {
 }
 
 function Picker({
+  linkedWorkout,
   sources,
   log,
   draft,
@@ -490,6 +508,7 @@ function Picker({
   onReview,
   onDiscard,
 }: {
+  linkedWorkout: string | null
   sources: WorkoutSources
   log: Dataset
   draft: WorkoutDraft | null
@@ -501,6 +520,10 @@ function Picker({
 }) {
   const [date, setDate] = useState(localDate)
   const templates = useMemo(() => workoutTemplates(sources), [sources])
+  const linked = useMemo(
+    () => (linkedWorkout ? matchWorkout(templates, linkedWorkout) : null),
+    [templates, linkedWorkout]
+  )
   const today = exercisesOn(log, date)
   const begin = (fields: Pick<WorkoutDraft, 'day' | 'label' | 'exercises'>) =>
     onStart({ date, ...fields, sets: [], startedAt: Date.now() })
@@ -567,6 +590,53 @@ function Picker({
             </label>
           </div>
 
+          {linkedWorkout && !linked && (
+            <p className="text-muted-foreground rounded-xl border border-dashed px-3 py-2 text-sm">
+              There is no workout called {linkedWorkout} in your programme. Pick one below.
+            </p>
+          )}
+
+          {linked && (
+            <section
+              aria-label={`Linked workout: ${linked.label}`}
+              className="border-primary/40 bg-primary/5 flex flex-col gap-3 rounded-2xl border p-4"
+            >
+              <div>
+                <h3 className="text-base font-semibold">{linked.label}</h3>
+                <p className="text-muted-foreground flex items-center gap-3 text-xs">
+                  <span className="inline-flex items-center gap-1">
+                    <Dumbbell className="size-3.5" />
+                    {linked.exercises.length} exercises
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="size-3.5" />
+                    About {estimateMinutes(linked)} min
+                  </span>
+                </p>
+              </div>
+              <ol className="flex flex-col gap-1 text-sm">
+                {linked.exercises.map((item) => (
+                  <li key={item.name} className="flex justify-between gap-3">
+                    <span>{item.name}</span>
+                    {(item.sets || item.reps) && (
+                      <span className="text-muted-foreground shrink-0 text-xs">
+                        {[item.sets ? `${item.sets} sets` : null, item.reps].filter(Boolean).join(' of ')}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              <Button
+                type="button"
+                className="h-11"
+                onClick={() => begin({ day: linked.day, label: linked.label, exercises: linked.exercises })}
+              >
+                <Play className="size-4 fill-current" />
+                Start {linked.label}
+              </Button>
+            </section>
+          )}
+
           {today.length > 0 && (
             <button
               type="button"
@@ -581,11 +651,14 @@ function Picker({
           )}
 
           <section className="flex flex-col gap-3" aria-label="Planned workouts">
+            {linked && templates.length > 1 && (
+              <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">Other workouts</h3>
+            )}
             {templates.length === 0 ? (
               <p className="text-muted-foreground text-sm">No programme found. Start an empty workout and add exercises as you go.</p>
             ) : (
               <ul className="grid gap-3 sm:grid-cols-2">
-                {templates.map((template) => (
+                {templates.filter((template) => template !== linked).map((template) => (
                   <li key={template.day}>
                     <button
                       type="button"
@@ -795,6 +868,7 @@ function SessionView({
               saved={setsFor(log, draft.date, exercise.name)}
               pending={draftSetsFor(draft, exercise.name)}
               lastTime={lastSessionFor(log, exercise.name, draft.date)}
+              suggestion={suggestLoad(log, exercise, draft.date, nextSetNumber(log, draft, exercise.name))}
               onLog={(values) => logSet(exercise, values)}
               onEditSet={(id, values) =>
                 onChange({ ...draft, sets: draft.sets.map((item) => (item.id === id ? { ...item, ...values } : item)) })
@@ -855,14 +929,14 @@ function SessionView({
             onRemove={(id) => onChange({ ...draft, runs: runs.filter((item) => item.id !== id) })}
           />
         )}
+        <div className="mt-8 pb-[env(safe-area-inset-bottom)]">
+          <Button type="button" className="h-12 w-full text-base" disabled={draft.sets.length === 0 && runs.length === 0} onClick={onFinish}>
+            Finish workout
+          </Button>
+        </div>
       </div>
 
       {rest && <RestTimer rest={rest} onChange={setRest} />}
-      <footer className="border-t px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:px-6">
-        <Button type="button" className="h-12 w-full text-base" disabled={draft.sets.length === 0 && runs.length === 0} onClick={onFinish}>
-          Finish workout
-        </Button>
-      </footer>
     </>
   )
 }
@@ -876,6 +950,7 @@ function ExerciseCard({
   saved,
   pending,
   lastTime,
+  suggestion,
   onLog,
   onEditSet,
   onDeleteSet,
@@ -889,6 +964,8 @@ function ExerciseCard({
   /** Sets logged in this workout, kept on the device. */
   pending: DraftSet[]
   lastTime: LoggedSet[]
+  /** Where the kg box starts before any set of this exercise is logged today. */
+  suggestion: LoadSuggestion | null
   onLog: (values: Pick<DraftSet, 'kg' | 'reps' | 'rir'>) => void
   onEditSet: (id: string, values: Pick<DraftSet, 'kg' | 'reps' | 'rir'>) => void
   onDeleteSet: (id: string) => void
@@ -896,8 +973,12 @@ function ExerciseCard({
 }) {
   const nextSet = Math.max(0, ...saved.map((item) => item.set), ...pending.map((item) => item.set)) + 1
   const previousFor = (set: number) => lastTime.find((item) => item.set === set) ?? lastTime[lastTime.length - 1]
-  const latest = pending[pending.length - 1] ?? saved[saved.length - 1] ?? previousFor(nextSet)
-  const [kg, setKg] = useState(latest?.kg != null ? String(latest.kg) : '')
+  const today = pending[pending.length - 1] ?? saved[saved.length - 1]
+  const latest = today ?? previousFor(nextSet)
+  const startKg = today ? today.kg : (suggestion?.kg ?? null)
+  const [kg, setKg] = useState(startKg != null ? String(startKg) : '')
+  // Only said when the load is a guess from another exercise, as the plan and last time are shown already.
+  const estimatedFrom = !today && suggestion?.source === 'similar' && kg === String(suggestion.kg) ? suggestion : null
   const [reps, setReps] = useState('')
   const [rir, setRir] = useState(latest?.rir != null ? String(latest.rir) : '')
   const [error, setError] = useState<string | null>(null)
@@ -1067,6 +1148,11 @@ function ExerciseCard({
               <Check className="size-5" />
             </Button>
           </form>
+          {estimatedFrom && (
+            <p className="text-muted-foreground mt-1 pl-10 text-xs">
+              {estimatedFrom.kg} kg estimated from {estimatedFrom.exercise} on {formatDate(estimatedFrom.date ?? '')}
+            </p>
+          )}
           {Array.from({ length: ghosts }, (_, index) => nextSet + index + 1).map((set) => (
             <div key={`ghost-${set}`} className={cn(ROW, 'text-muted-foreground/60 mt-1 px-1 py-1.5 text-xs')} aria-hidden>
               <span className="text-center font-semibold">{set}</span>

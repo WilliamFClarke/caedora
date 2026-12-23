@@ -21,6 +21,7 @@ const ImagePlaceholderToolbar = React.forwardRef<
 		<Tooltip>
 			<TooltipTrigger asChild>
 				<Button
+					aria-label="Insert image"
 					variant="ghost"
 					size="icon"
 					className={cn(

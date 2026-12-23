@@ -36,6 +36,7 @@ interface BrowserCommitRecord {
 
 export class BrowserBundleProvider implements VaultProvider {
   readonly type = 'browser' as const
+  readonly requiresSnapshotExport = true
   readonly writesAreCommits = false
   private db: IDBPDatabase | null = null
 

@@ -10,7 +10,6 @@ import {
 import {
   appendLog,
   isConceptPath,
-  isReservedPath,
   rebuildIndexes,
 } from '../lib/okf.js'
 import { titleFromPath } from '../lib/conventions.js'
@@ -150,21 +149,22 @@ export async function renameConcept(
   { from, to }: { from: string; to: string }
 ) {
   if (!isConceptPath(from) || !isConceptPath(to)) throw new Error('Both paths must be concept paths.')
+  await assertMissing(provider, to)
   await provider.renamePath(from, to)
-  if (!provider.writesAreCommits) await provider.commit(`Move ${from} to ${to}`, [to])
+  if (!provider.writesAreCommits) await provider.commit(`Move ${from} to ${to}`, [from, to])
   await appendLog(provider, 'Move', `Moved \`${from}\` to [${titleFromPath(to)}](/${to}).`)
   await rebuildIndexes(provider)
   return { from, to, renamed: true }
 }
 
 export const deleteConceptSchema = {
-  path: z.string().describe('Concept path or concept directory to delete.'),
+  path: z.string().describe('One non-reserved Markdown concept to delete.'),
 }
 
 export async function deleteConcept(provider: VaultProvider, { path }: { path: string }) {
-  if (isReservedPath(path)) throw new Error('Reserved OKF documents cannot be deleted.')
+  if (!isConceptPath(path)) throw new Error('Expected a single non-reserved Markdown concept.')
   await provider.deletePath(path)
-  if (!provider.writesAreCommits) await provider.commit(`Delete ${path}`, [])
+  if (!provider.writesAreCommits) await provider.commit(`Delete ${path}`, [path])
   await appendLog(provider, 'Deletion', `Deleted \`${path}\`.`)
   await rebuildIndexes(provider)
   return { path, deleted: true }
@@ -173,8 +173,10 @@ export async function deleteConcept(provider: VaultProvider, { path }: { path: s
 async function assertMissing(provider: VaultProvider, path: string) {
   try {
     await provider.readFile(path)
-    throw new Error(`Concept already exists at ${path}.`)
   } catch (error) {
-    if (error instanceof Error && error.message.startsWith('Concept already exists')) throw error
+    if ((error as NodeJS.ErrnoException)?.code === 'ENOENT' ||
+        (error instanceof Error && error.message.startsWith('ENOENT:'))) return
+    throw error
   }
+  throw new Error('Concept already exists at ' + path)
 }

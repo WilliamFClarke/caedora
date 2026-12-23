@@ -98,8 +98,10 @@ export function parseConcept(path: string, raw: string): OkfConcept {
   }
 }
 
+const linkParser = unified().use(remarkParse)
+
 export function extractLinks(markdown: string, sourcePath: string): OkfLink[] {
-  const tree = unified().use(remarkParse).parse(markdown) as unknown as NodeLike
+  const tree = linkParser.parse(markdown) as unknown as NodeLike
   const links: OkfLink[] = []
   walk(tree, (node) => {
     if (node.type !== 'link' || typeof node.url !== 'string') return
@@ -360,35 +362,61 @@ export async function validateBundle(
   }
 }
 
-export async function buildConceptCatalog(provider: VaultProvider, entries?: FileEntry[]) {
-  const all = entries ?? (await listFilesRecursive(provider))
-  const conceptEntries = all.filter((item) => item.type === 'file' && isConceptPath(item.path))
-  return Promise.all(
-    conceptEntries.map(async (entry) => {
-      const parsed = parseFrontmatter(await provider.readFile(entry.path).catch(() => ''))
-      return {
-        id: conceptId(entry.path),
-        path: entry.path,
-        type: parsed.frontmatter.type || 'Unknown',
-        title: parsed.frontmatter.title || titleFromPath(entry.path),
-        description: parsed.frontmatter.description,
-        resource: parsed.frontmatter.resource,
-        tags: parsed.frontmatter.tags,
-        lastChanged: lastChanged(parsed.frontmatter),
-        status: lifecycleStatus(parsed.frontmatter),
-        trust: trustTier(parsed.frontmatter),
-        stale: isStale(parsed.frontmatter),
-        links: parsed.error ? [] : extractLinks(parsed.body, entry.path),
-        conformant: parsed.hasFrontmatter && !parsed.error && !!parsed.frontmatter.type.trim(),
-      }
-    })
-  )
+export function summarizeConcept(path: string, parsed: ReturnType<typeof parseFrontmatter>, includeLinks = true) {
+  return {
+    id: conceptId(path),
+    path,
+    type: parsed.frontmatter.type || 'Unknown',
+    title: parsed.frontmatter.title || titleFromPath(path),
+    description: parsed.frontmatter.description,
+    resource: parsed.frontmatter.resource,
+    tags: parsed.frontmatter.tags,
+    lastChanged: lastChanged(parsed.frontmatter),
+    status: lifecycleStatus(parsed.frontmatter),
+    trust: trustTier(parsed.frontmatter),
+    stale: isStale(parsed.frontmatter),
+    links: !includeLinks || parsed.error ? [] : extractLinks(parsed.body, path),
+    conformant: parsed.hasFrontmatter && !parsed.error && !!parsed.frontmatter.type.trim(),
+  }
 }
 
+// Limit simultaneous filesystem handles and remote requests. Preserve input order.
+export async function mapConceptFiles<T>(
+  provider: Pick<VaultProvider, 'readFile'>,
+  entries: FileEntry[],
+  project: (path: string, parsed: ReturnType<typeof parseFrontmatter>) => T,
+  onReadError?: (path: string) => void
+): Promise<T[]> {
+  const files = entries.filter((entry) => entry.type === 'file' && isConceptPath(entry.path))
+  const results = new Array<T>(files.length)
+  let next = 0
+  async function worker() {
+    while (next < files.length) {
+      const index = next++
+      const { path } = files[index]
+      const raw = await provider.readFile(path).catch((error) => {
+        if (!onReadError) throw error
+        onReadError(path)
+        return ''
+      })
+      results[index] = project(path, parseFrontmatter(raw))
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(8, files.length) }, worker))
+  return results
+}
+
+export async function buildConceptCatalog(provider: VaultProvider, entries?: FileEntry[]) {
+  return mapConceptFiles(provider, entries ?? await listFilesRecursive(provider), summarizeConcept, () => {})
+}
+
+export type IndexEntry = Pick<ReturnType<typeof summarizeConcept>, 'path' | 'title' | 'description' | 'type' | 'tags'>
+
 /** Rebuild every hierarchical index.md required for progressive disclosure. */
-export async function rebuildIndexes(provider: VaultProvider, entries?: FileEntry[]) {
+export async function rebuildIndexes(provider: VaultProvider, entries?: FileEntry[], catalog?: IndexEntry[]) {
   const all = entries ?? (await listFilesRecursive(provider))
-  const concepts = await buildConceptCatalog(provider, all)
+  const concepts = catalog ?? await mapConceptFiles(provider, all,
+    (path, parsed) => summarizeConcept(path, parsed, false))
   const directories = collectDirectories(all, concepts.map((item) => item.path))
   const changed: string[] = []
   for (const directory of directories) {
@@ -444,7 +472,7 @@ export function insertNewestEntry(log: string, date: string, entry: string): str
 function renderIndex(
   directory: string,
   directories: string[],
-  concepts: Array<{ path: string; title: string; description: string; type: string; tags: string[] }>
+  concepts: IndexEntry[]
 ): string {
   const childDirectories = directories.filter((candidate) => candidate && dirname(candidate) === directory).sort()
   const childConcepts = concepts
