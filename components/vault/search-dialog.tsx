@@ -1,8 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { Command as CommandPrimitive } from 'cmdk'
-import { FileText } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { FileText, Clock3, Unlink, PencilLine, Files, Network } from 'lucide-react'
 import {
   Command,
   CommandEmpty,
@@ -13,9 +12,18 @@ import {
 } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import type { OkfConceptSummary } from '@/lib/okf'
-import { parseSearchQuery, searchConcepts } from '@/lib/search'
+import { parseSearchQuery, searchConcepts, type SearchScope, type SearchResult } from '@/lib/search'
+
+const scopes = [
+  { id: 'all', label: 'All notes', icon: Files },
+  { id: 'related', label: 'Related', icon: Network },
+  { id: 'stale', label: 'Overdue', icon: Clock3 },
+  { id: 'draft', label: 'Drafts', icon: PencilLine },
+  { id: 'unlinked', label: 'Unlinked', icon: Unlink },
+] as const
 
 type SearchDialogProps = {
+  currentPath: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
   conceptCatalog: Record<string, OkfConceptSummary>
@@ -36,40 +44,70 @@ export function useSearchShortcut(onOpen: () => void) {
   }, [onOpen])
 }
 
-export function SearchDialog({ open, onOpenChange, conceptCatalog, onSelect }: SearchDialogProps) {
+export function SearchDialog({ currentPath, open, onOpenChange, conceptCatalog, onSelect }: SearchDialogProps) {
+  const input = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
-  const results = useMemo(() => searchConcepts(conceptCatalog, query), [conceptCatalog, query])
+  const [scope, setScope] = useState<SearchScope>('all')
+  const current = currentPath && conceptCatalog[currentPath]
+  const results = useMemo<SearchResult[]>(() => {
+    if (!open) return []
+    if (query.trim() || scope !== 'all') return searchConcepts(conceptCatalog, query, 50, scope, currentPath)
+    return Object.values(conceptCatalog)
+      .map(concept => ({ concept, snippet: null, score: Date.parse(concept.lastChanged) || 0 }))
+      .sort((a, b) => b.score - a.score || a.concept.title.localeCompare(b.concept.title))
+      .slice(0, 8)
+  }, [open, conceptCatalog, query, scope, currentPath])
   const terms = useMemo(() => parseSearchQuery(query).terms, [query])
 
   useEffect(() => {
-    if (!open) setQuery('')
+    if (!open) {
+      setQuery('')
+      setScope('all')
+    }
   }, [open])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="top-[20%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl">
+      <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl [&_[cmdk-input]]:pr-8">
         <DialogTitle className="sr-only">Search vault</DialogTitle>
         <DialogDescription className="sr-only">
           Search concept titles, tags and note content.
         </DialogDescription>
-        <Command shouldFilter={false} className="[&_[cmdk-input]]:h-12">
+        <Command shouldFilter={false} className="min-h-0 [&_[cmdk-input]]:h-12 [&_[cmdk-input-wrapper]]:shrink-0">
           <CommandInput
+            ref={input}
             value={query}
             onValueChange={setQuery}
-            placeholder="Search notes… (tag:name, in:folder)"
+            placeholder="Search notes, #tags or in:folder…"
             aria-label="Search vault"
           />
-          <CommandList className="max-h-[min(420px,60dvh)]">
-            {query.trim() ? (
-              <CommandEmpty>No matching notes.</CommandEmpty>
-            ) : (
-              <CommandPrimitive.Empty className="text-muted-foreground px-4 py-6 text-center text-sm">
-                Type to search titles, tags and note content.
-              </CommandPrimitive.Empty>
-            )}
+          <div className="flex shrink-0 flex-wrap gap-1 border-b [@media(max-height:420px)]:flex-nowrap [@media(max-height:420px)]:overflow-x-auto [&>button]:shrink-0 px-3 py-2" role="group" aria-label="Filter notes">
+            {scopes.filter(scope => scope.id !== 'related' || current).map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={scope === id}
+                onClick={() => {
+                  setScope(id)
+                  input.current?.focus()
+                }}
+                className="text-muted-foreground hover:bg-muted aria-pressed:bg-primary/10 aria-pressed:text-primary flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium"
+              >
+                <Icon className="hidden size-3.5 sm:block" />{label}
+              </button>
+            ))}
+          </div>
+          <CommandList className="min-h-0 max-h-[min(440px,55dvh)] overscroll-contain">
+            <CommandEmpty>
+              {query.trim() ? 'No matching notes. Try fewer words or a different filter.' :
+                scope === 'related' ? 'Add links or shared tags to connect this note.' :
+                scope === 'stale' ? 'No notes are past their review date.' :
+                scope === 'unlinked' ? 'Every note is connected.' :
+                scope === 'draft' ? 'No drafts to finish.' : 'No notes to search yet.'}
+            </CommandEmpty>
             {results.length > 0 && (
-              <CommandGroup heading={`${results.length} result${results.length === 1 ? '' : 's'}`}>
-                {results.map(({ concept, snippet }) => (
+              <CommandGroup heading={!query.trim() && scope === 'all' ? 'Recently updated' : `${results.length} result${results.length === 1 ? '' : 's'}`}>
+                {results.map(({ concept, snippet, reason }) => (
                   <CommandItem
                     key={concept.path}
                     value={concept.path}
@@ -77,16 +115,17 @@ export function SearchDialog({ open, onOpenChange, conceptCatalog, onSelect }: S
                       onSelect(concept.path)
                       onOpenChange(false)
                     }}
-                    className="items-start"
+                    className="cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5"
                   >
                     <FileText className="text-muted-foreground mt-0.5" />
                     <div className="min-w-0 flex-1">
-                      <div className="flex min-w-0 items-baseline gap-2">
-                        <span className="truncate font-medium">
+                      <div className="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-2">
+                        <span className="max-w-full truncate font-medium">
                           <Highlight text={concept.title} terms={terms} />
                         </span>
-                        <span className="text-muted-foreground truncate text-xs">{concept.path}</span>
+                        <span className="text-muted-foreground max-w-full truncate text-xs">{concept.path}</span>
                       </div>
+                      {reason && <p className="text-primary mt-0.5 truncate text-xs">{reason}</p>}
                       {snippet ? (
                         <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs">
                           {snippet.before}
@@ -94,11 +133,14 @@ export function SearchDialog({ open, onOpenChange, conceptCatalog, onSelect }: S
                           {snippet.after}
                         </p>
                       ) : concept.description ? (
-                        <p className="text-muted-foreground mt-0.5 line-clamp-1 text-xs">
+                        <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs sm:line-clamp-1">
                           <Highlight text={concept.description} terms={terms} />
                         </p>
                       ) : null}
                     </div>
+                    <span className="text-muted-foreground bg-muted hidden max-w-28 truncate rounded-md px-2 py-1 text-xs sm:block">
+                      {concept.stale ? 'Overdue' : concept.status !== 'stable' ? concept.status : concept.type}
+                    </span>
                   </CommandItem>
                 ))}
               </CommandGroup>

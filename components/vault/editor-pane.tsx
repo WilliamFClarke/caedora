@@ -214,11 +214,10 @@ export function EditorPane({
   const saveableContent = okfConformant ? candidateContent : null
 
   const { settings } = useSettings()
-  const isGitHub = provider.type === 'github'
   const autoSaveDisabled = settings.syncMode === 'manual'
   // GitHub: each writeFile IS a commit, so we throttle writes to syncIntervalMs.
   // Local: disk writes are cheap and stay at 1 s; only the git commit is throttled.
-  const writeDebounceMs = isGitHub ? settings.syncIntervalMs : 1_000
+  const writeDebounceMs = provider.writesAreCommits ? settings.syncIntervalMs : 1_000
   const commitDebounceMs = settings.syncIntervalMs
 
   const applyRemote = (content: string) => {
@@ -468,7 +467,7 @@ function StatusBar({
   return (
     <div
       ref={barRef}
-      className="border-border bg-sidebar text-muted-foreground relative z-40 flex min-w-0 items-center overflow-hidden border-t px-3 py-1.5 text-[11px] sm:px-4"
+      className="border-border bg-sidebar text-muted-foreground relative z-40 flex min-w-0 items-center overflow-hidden border-t px-3 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] text-[11px] sm:px-4"
     >
       <div className="flex min-w-0 shrink-0 items-center gap-2 overflow-hidden sm:gap-3">
         <SavedPill status={status} />

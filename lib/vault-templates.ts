@@ -385,7 +385,7 @@ function normalizeTemplateConcept(
     ...pathTags(file.path),
     type,
   ])
-  const body = appendRelatedLinks(rawBody, file.path, context.relatedPaths ?? [])
+  const body = appendRelatedLinks(rawBody, context.relatedPaths ?? [])
 
   return combine(
     createConceptFrontmatter(title, type, {
@@ -439,7 +439,7 @@ function pathTags(path: string): string[] {
     .filter((part) => part && !/^(readme|agents|template|templates)$/i.test(part))
 }
 
-function appendRelatedLinks(body: string, sourcePath: string, relatedPaths: string[]): string {
+function appendRelatedLinks(body: string, relatedPaths: string[]): string {
   if (relatedPaths.length === 0 || /^##\s+Related concepts\b/im.test(body)) return body
   const links = relatedPaths
     .slice(0, 6)

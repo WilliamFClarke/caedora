@@ -1,4 +1,4 @@
-import { INDEX_FILENAME, LOG_FILENAME, isReservedPath, rebuildIndexes } from './okf'
+import { INDEX_FILENAME, LOG_FILENAME, isReservedPath, rebuildIndexes, type IndexEntry } from './okf'
 import type { FileEntry, VaultProvider } from './types'
 
 export const INDEX_PATH = INDEX_FILENAME
@@ -11,10 +11,11 @@ export const isLockedPath = isReservedPath
  */
 export async function rebuildBundleIndexes(
   provider: VaultProvider,
-  entries: FileEntry[]
+  entries: FileEntry[],
+  catalog?: IndexEntry[]
 ): Promise<void> {
   try {
-    await rebuildIndexes(provider, entries)
+    await rebuildIndexes(provider, entries, catalog)
   } catch {
     // A malformed or temporarily unavailable concept must not block the editor.
   }

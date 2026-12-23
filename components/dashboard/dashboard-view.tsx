@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useId, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import {
   ArrowDown,
@@ -69,6 +69,7 @@ export function DashboardView({
   /** Receives the rewritten Markdown body after a layout edit. */
   onBodyChange?: (body: string) => void
 }) {
+  const id = useId()
   const spec = useMemo(() => parseDashboard(body), [body])
   const [loaded, setData] = useState<DashboardData | null>(null)
   const joinsKey = JSON.stringify(spec.joins)
@@ -142,11 +143,12 @@ export function DashboardView({
     document.startViewTransition(() => flushSync(() => onBodyChange(next)))
   }
 
+  const sections = spec.rows.filter((row) => row.section)
   const canEdit = Boolean(onBodyChange) && spec.rows.length > 0
   const empty = spec.rows.length === 0 && (!hasBlock || spec.issues.length <= 1)
 
   return (
-    <div data-testid="dashboard-view" className="@container/dashboard h-full overflow-x-hidden overflow-y-auto">
+    <div id={id} tabIndex={-1} data-testid="dashboard-view" className="bg-muted/25 @container/dashboard h-full overflow-x-hidden overflow-y-auto">
       <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-6 sm:px-6">
         <ViewHeader
           title={title}
@@ -208,9 +210,37 @@ export function DashboardView({
         ) : editing ? (
           <LayoutEditor rows={spec.rows} data={data} onEdit={edit} />
         ) : (
-          spec.rows.map((row) => (
-            <DashboardRowView key={row.index} row={row} data={data} onEditCell={editCell} />
-          ))
+          <>
+            {sections.length > 1 && (
+              <nav aria-label="Dashboard sections" className="bg-background/95 sticky top-0 z-20 flex items-center justify-between gap-3 border-b py-2 backdrop-blur">
+                <select
+                  aria-label="Jump to section"
+                  className="bg-card min-w-0 rounded-lg border px-3 py-2 text-sm font-medium shadow-xs"
+                  value=""
+                  onChange={(event) => {
+                    const heading = document.getElementById(event.target.value)
+                    heading?.focus({ preventScroll: true })
+                    heading?.scrollIntoView({ block: 'start' })
+                  }}
+                >
+                  <option value="" disabled>Jump to section</option>
+                  {sections.map((row) => (
+                    <option key={row.index} value={id + '-' + row.index}>{row.section}</option>
+                  ))}
+                </select>
+                <Button variant="ghost" size="sm" onClick={() => {
+                  const panel = document.getElementById(id)
+                  panel?.scrollTo({ top: 0 })
+                  panel?.focus({ preventScroll: true })
+                }}>
+                  <ArrowUp /> Back to top
+                </Button>
+              </nav>
+            )}
+            {spec.rows.map((row) => (
+              <DashboardRowView key={row.index} headingId={id + '-' + row.index} row={row} data={data} onEditCell={editCell} />
+            ))}
+          </>
         )}
       </div>
       {onBodyChange && (
@@ -234,10 +264,12 @@ function useRowResults(row: DashboardRow, data: DashboardData): ItemResult[] {
 }
 
 function DashboardRowView({
+  headingId,
   row,
   data,
   onEditCell,
 }: {
+  headingId: string
   row: DashboardRow
   data: DashboardData
   onEditCell?: EditCell
@@ -245,6 +277,11 @@ function DashboardRowView({
   const results = useRowResults(row, data)
   return (
     <div className={cn('grid gap-4 [&>*]:min-w-0', GRID[row.columns] ?? GRID[1])}>
+      {row.section && (
+        <h2 id={headingId} tabIndex={-1} className="col-span-full mt-3 flex scroll-mt-16 items-center gap-4 text-lg font-semibold tracking-tight after:h-px after:flex-1 after:bg-border">
+          {row.section}
+        </h2>
+      )}
       {results.map((result, index) => (
         <DashboardItemView key={row.itemIndexes[index]} result={result} onEditCell={onEditCell} />
       ))}
@@ -334,7 +371,7 @@ function LayoutEditor({
         >
           <div className="mb-3 flex cursor-grab flex-wrap items-center gap-2 active:cursor-grabbing">
             <GripVertical className="text-muted-foreground size-4" aria-hidden />
-            <span className="text-muted-foreground text-xs font-medium">Row {rowPosition + 1}</span>
+            <span className="text-muted-foreground text-xs font-medium">Row {rowPosition + 1}{row.section && ' · ' + row.section}</span>
             <ToggleGroup
               type="single"
               value={String(row.columns)}

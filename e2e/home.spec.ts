@@ -50,3 +50,30 @@ test('download page links to GitHub Release assets', async ({ page }) => {
     'https://github.com/WilliamFClarke/caedora/releases/latest/download/Caedora-Linux-x64.AppImage'
   )
 })
+
+test('the mobile homepage keeps the primary action in view', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 })
+  await page.goto('/')
+  await expect(page.getByText(/A second brain for your notes/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /Start now/i }).first()).toBeInViewport()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('visitors can explore the product and enlarge a screenshot with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await expect(page.locator('.mascot canvas')).toBeHidden()
+  await expect(page.locator('.mascot img')).toBeVisible()
+  const views = page.getByRole('group', { name: 'Product views' })
+  for (const label of ['Editor', 'Related', 'Dashboard', 'Link map']) {
+    const button = views.getByRole('button', { name: label, exact: true })
+    await button.click()
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+  }
+  await page.getByRole('button', { name: /Enlarge A map/ }).click()
+  const preview = page.getByRole('dialog', { name: /A map of links/ })
+  await expect(preview.getByRole('img')).toBeVisible()
+  await expect.poll(() => preview.getByRole('img').evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(1000)
+  await page.keyboard.press('Escape')
+  await expect(preview).toBeHidden()
+})
