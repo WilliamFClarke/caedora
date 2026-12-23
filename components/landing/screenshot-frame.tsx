@@ -59,7 +59,6 @@ function ThemedShot({ name, alt, width = 2440, height = 1580, phone, sizes }: Sh
     return (
       <picture key={name + theme} className={theme ? 'hidden dark:block' : 'dark:hidden'}>
         {tall && <source media="(max-width: 639px)" srcSet={tall.srcSet} sizes={tall.sizes} width={tall.width} height={tall.height} />}
-        {/* eslint-disable-next-line @next/next/no-img-element -- getImageProps supplies the optimised sources */}
         <img {...wide} alt={alt} className="tour-image block h-auto w-full" />
       </picture>
     )
