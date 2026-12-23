@@ -6,29 +6,25 @@ import { AppSidebar } from './sidebar'
 import { EditorPane } from './editor-pane'
 import { SearchDialog, useSearchShortcut } from './search-dialog'
 import { LinkGraphPanel } from './link-graph-panel'
-import { WorkoutTracker } from '@/components/workout/workout-tracker'
 import { AssistantSidebarLoader } from '@/components/assistant/assistant-sidebar-loader'
-import { SettingsDialog, type SettingsSection } from '@/components/settings-dialog'
+import type { SettingsSection } from '@/components/settings-dialog'
 import { useVault } from '@/lib/vault-context'
 import { Button } from '@/components/ui/button'
 import { LoadingState } from '@/components/loading-state'
-import { ConnectDialog } from '@/components/connect-dialog'
-import { GitHubAuthExpiredError, listFilesRecursive } from '@/lib/storage'
+import { ConnectDialog, SettingsDialog, WorkoutTracker } from './lazy-dialogs'
+import { GitHubAuthExpiredError } from '@/lib/storage'
 import { getActiveVaultId } from '@/lib/storage/idb'
 import { seedEmptyBundle, WELCOME_PATH } from '@/lib/vault-create'
-import { rebuildBundleIndexes, isLockedPath } from '@/lib/vault-index'
+import { isLockedPath } from '@/lib/vault-index'
 import {
   combine,
   createConceptFrontmatter,
   HUMAN_ACTOR,
   slugifyFilename,
 } from '@/lib/frontmatter'
-import {
-  isConceptPath,
-  loadConceptCatalog,
-  type OkfConceptSummary,
-} from '@/lib/okf'
+import { isConceptPath } from '@/lib/okf'
 import { appendBundleLog } from '@/lib/bundle-log'
+import { useConceptCatalog } from '@/hooks/use-concept-catalog'
 import { usePinned } from '@/hooks/use-pinned'
 import { useFolderAppearance } from '@/hooks/use-folder-appearance'
 import { useHiddenFolders } from '@/hooks/use-hidden-folders'
@@ -83,7 +79,7 @@ export function VaultShell({ initialPath }: VaultShellProps) {
   const [searchDialogOpen, setSearchDialogOpen] = useState(false)
   const openSearchDialog = useCallback(() => setSearchDialogOpen(true), [])
   useSearchShortcut(openSearchDialog)
-  const [conceptCatalog, setConceptCatalog] = useState<Record<string, OkfConceptSummary>>({})
+  const conceptCatalog = useConceptCatalog(provider, entries, syncNonce)
   const { pinned, toggle: togglePin, rename: renamePinned, remove: removePinned } = usePinned()
   const {
     folderAppearances,
@@ -200,7 +196,7 @@ export function VaultShell({ initialPath }: VaultShellProps) {
   const refreshEntries = useCallback(async () => {
     if (!provider) return
     try {
-      let all = await listFilesRecursive(provider)
+      let all = await provider.listTree()
 
       // First-open seed: an empty folder or repository gets the same minimal
       // welcome concept and generated root index as the Create flow.
@@ -281,36 +277,12 @@ export function VaultShell({ initialPath }: VaultShellProps) {
     }
   }, [selected, entries, entriesLoaded])
 
-  useEffect(() => {
-    if (!provider || entries.length === 0) {
-      setConceptCatalog({})
-      return
-    }
-    let cancelled = false
-    let complete = true
-    let timer: ReturnType<typeof setTimeout> | undefined
-    void loadConceptCatalog(provider, entries, () => { complete = false }).then((catalog) => {
-      if (cancelled) return
-      setConceptCatalog(catalog)
-      // Reuse this exact snapshot. Never publish an index built from failed reads.
-      if (complete) {
-        timer = setTimeout(() => {
-          void rebuildBundleIndexes(provider, entries, Object.values(catalog))
-        }, 3_000)
-      }
-    })
-    return () => {
-      clearTimeout(timer)
-      cancelled = true
-    }
-  }, [provider, entries, syncNonce])
-
   // ── Background auto-refresh ───────────────────────────────────────────────
   // Poll to pick up external changes (other devices, direct GitHub edits).
   // A new version of the open note, or of a Dataset the open dashboard reads,
   // makes EditorPane re-read it (see `versions` below).
   // Gated on tab visibility so background tabs don't hammer the API.
-  // GitHub: 30 s (each refresh walks the tree — one API call per folder).
+  // GitHub: 30 s (one request, free of the rate limit when nothing changed).
   // Local: 10 s (FSAA reads are cheap and instant).
   const pollMs = provider?.writesAreCommits ? 30_000 : 10_000
 
@@ -371,7 +343,7 @@ export function VaultShell({ initialPath }: VaultShellProps) {
       const display = name.replace(/\.md$/i, '').trim() || 'Untitled'
       const fileName = `${slugifyFilename(display)}.md`
       const fullPath = parent ? `${parent}/${fileName}` : fileName
-      const all = await listFilesRecursive(provider)
+      const all = await provider.listTree()
       if (all.some((e) => e.path === fullPath)) {
         throw new Error('A concept with that path already exists.')
       }
@@ -623,7 +595,7 @@ export function VaultShell({ initialPath }: VaultShellProps) {
         onStartWorkout={hasTrainingLog ? openWorkout : undefined}
       />
       <SidebarInset className="min-w-0">
-        <div className="caedora-vault-workspace relative flex h-full min-w-0 flex-1 overflow-hidden bg-card">
+        <div className="caedora-vault-workspace relative flex h-full min-w-0 flex-1 overflow-clip bg-background">
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
             {loadError ? (
               <div className="flex h-full flex-col items-center justify-center gap-3">
@@ -720,7 +692,7 @@ async function waitForSeedVisible(
   const need = new Set(expected)
   let latest: FileEntry[] = []
   for (let i = 0; i < maxAttempts; i++) {
-    latest = await listFilesRecursive(provider)
+    latest = await provider.listTree()
     const present = new Set(latest.map((e) => e.path))
     if ([...need].every((p) => present.has(p))) return latest
     await new Promise((r) => setTimeout(r, delayMs))

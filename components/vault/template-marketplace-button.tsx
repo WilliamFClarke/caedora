@@ -3,17 +3,11 @@
 import { useCallback, useState } from 'react'
 import { Library } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { listFilesRecursive } from '@/lib/storage'
 import { useVault } from '@/lib/vault-context'
-import {
-  importTemplateFiles,
-  type TemplateFile,
-  type TemplateImportResult,
-  type VaultTemplate,
-} from '@/lib/vault-templates'
+import type { TemplateFile, TemplateImportResult, VaultTemplate } from '@/lib/vault-templates'
 import { suggestedFolderAppearance, type FolderAppearance } from '@/lib/folder-appearance'
 import { isReservedPath } from '@/lib/okf'
-import { TemplateBrowserDialog } from './template-browser-dialog'
+import { TemplateBrowserDialog } from './lazy-dialogs'
 import { cn } from '@/lib/utils'
 import type { ButtonProps } from '@/components/ui/button'
 
@@ -40,7 +34,8 @@ export function TemplateMarketplaceButton({
   const importTemplate = useCallback(
     async (_template: VaultTemplate, files: TemplateFile[]): Promise<TemplateImportResult> => {
       if (!provider) return { imported: [], skipped: [] }
-      const entries = await listFilesRecursive(provider)
+      const { importTemplateFiles } = await import('@/lib/vault-templates')
+      const entries = await provider.listTree()
       const existing = new Set(entries.map((entry) => entry.path))
       const pendingPaths = files
         .map((file) => file.path)

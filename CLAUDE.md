@@ -35,6 +35,8 @@ CI (`.github/workflows/ci.yml`) runs one job: type check, lint, unit tests, then
 
 UI code (`components/vault/*`) only sees `VaultProvider` — it must not branch on `type` except via the existing `writesAreCommits` flag. Add new backends by implementing the interface and wiring them into `lib/storage/index.ts`.
 
+The root layout wraps every page, so nothing it imports (`lib/vault-context.tsx`, `lib/settings-context.tsx`, `lib/storage/idb.ts`) may statically import `lib/storage/index.ts`, a provider or `lib/okf.ts`. Load those with `import()`. Vault dialogs go through `components/vault/lazy-dialogs.tsx` for the same reason.
+
 ### Vault state lifecycle
 
 - `lib/vault-context.tsx` owns the singleton provider and `VaultStatus` state machine (`idle | connecting | permission-required | ready | error`). Mounted via `components/vault-provider-wrapper.tsx` inside the root layout.

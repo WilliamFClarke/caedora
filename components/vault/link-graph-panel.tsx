@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { LocateFixed, Network, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -17,6 +17,7 @@ interface LinkGraphPanelProps {
 }
 
 type GraphNode = OkfConceptSummary & {
+  /** Position on a unit circle, from -1 to 1. The canvas scales it to the panel. */
   x: number
   y: number
   degree: number
@@ -29,7 +30,6 @@ type GraphEdge = {
 }
 
 const MIN_HEIGHT = 260
-const STATUS_BAR_OFFSET = 34
 
 export function LinkGraphPanel({
   open,
@@ -97,10 +97,10 @@ export function LinkGraphPanel({
   return (
     <aside
       className={cn(
-        'bg-card/98 border-border absolute right-0 left-0 z-30 flex flex-col border-t shadow-2xl backdrop-blur transition-transform duration-250 ease-out',
-        open ? 'translate-y-0' : 'pointer-events-none translate-y-[calc(100%+34px)]'
+        'bg-card/98 border-border absolute right-0 bottom-0 left-0 md:bottom-8 z-30 flex flex-col border-t shadow-[0_-8px_30px_-12px_rgb(0_0_0/0.18)] backdrop-blur transition-[transform,visibility] duration-250 ease-out',
+        open ? 'translate-y-0' : 'pointer-events-none invisible translate-y-full'
       )}
-      style={{ height: height ?? '50%', bottom: STATUS_BAR_OFFSET }}
+      style={{ height: height ?? '50%' }}
       inert={!open}
       aria-hidden={!open}
     >
@@ -115,11 +115,11 @@ export function LinkGraphPanel({
       </div>
 
       <header className="border-border flex shrink-0 items-center gap-3 border-b px-4 pb-3">
-        <div className="bg-accent text-accent-foreground flex size-8 items-center justify-center rounded-md">
+        <div className="bg-accent text-accent-foreground hidden size-8 items-center justify-center rounded-md md:flex">
           <Network className="size-4" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">Concept link map</p>
+          <p className="truncate text-sm font-medium">Link map</p>
           <p className="text-muted-foreground truncate text-xs">
             {graph.nodes.length} concepts · {graph.edges.length} links
           </p>
@@ -152,7 +152,7 @@ export function LinkGraphPanel({
         </Button>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] md:grid-rows-none md:grid-cols-[minmax(0,1fr)_320px]">
         <GraphCanvas
           nodes={graph.nodes}
           edges={graph.edges}
@@ -160,6 +160,21 @@ export function LinkGraphPanel({
           onSelect={setSelectedPath}
           onOpenConcept={onOpenConcept}
         />
+        {selected && (
+          <div className="border-border bg-card flex items-center gap-3 border-t px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">{selected.title}</p>
+              <p className="text-muted-foreground truncate text-xs">
+                {selected.type} · {outgoing.length} out, {incoming.length} in
+              </p>
+            </div>
+            {selected.path !== currentPath && (
+              <Button type="button" size="sm" onClick={() => onOpenConcept(selected.path)}>
+                Open concept
+              </Button>
+            )}
+          </div>
+        )}
         <DetailPane
           selected={selected}
           conceptCatalog={conceptCatalog}
@@ -185,73 +200,115 @@ function GraphCanvas({
   onSelect: (path: string) => void
   onOpenConcept: (path: string) => void
 }) {
-  const byPath = new Map(nodes.map((node) => [node.path, node]))
+  const containerRef = useRef<HTMLDivElement>(null)
+  // Draw at the panel's real size, so labels stay readable on a phone.
+  const [size, setSize] = useState({ width: 1000, height: 620 })
+  useEffect(() => {
+    const element = containerRef.current
+    if (!element) return
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      if (width > 0 && height > 0) setSize({ width, height })
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  const byPath = new Map(
+    nodes.map((node) => [
+      node.path,
+      {
+        ...node,
+        x: size.width / 2 + node.x * Math.max(40, size.width / 2 - 72),
+        y: size.height / 2 - 8 + node.y * Math.max(40, size.height / 2 - 44),
+        radius: Math.min(14, 6 + node.degree),
+      },
+    ])
+  )
+  const neighbours = new Set(
+    edges.flatMap((edge) =>
+      edge.source === selectedPath ? [edge.target] : edge.target === selectedPath ? [edge.source] : []
+    )
+  )
+  // Past this many concepts the labels collide, so only the selected concept and its links keep theirs.
+  const labelAll = nodes.length <= (size.width < 600 ? 14 : 30)
 
   return (
-    <div className="bg-background relative min-h-0 overflow-hidden">
-      <svg className="h-full w-full" viewBox="0 0 1000 620" role="img" aria-label="Concept link map">
+    <div ref={containerRef} className="bg-background relative min-h-0 overflow-hidden">
+      <svg
+        className="absolute inset-0 h-full w-full"
+        viewBox={`0 0 ${size.width} ${size.height}`}
+        role="img"
+        aria-label="Concept link map"
+      >
         <defs>
-          <marker id="graph-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-            <path d="M 0 0 L 10 5 L 0 10 z" className="fill-muted-foreground/45" />
+          <marker id="graph-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" className="fill-muted-foreground/60" />
           </marker>
         </defs>
         {edges.map((edge) => {
           const source = byPath.get(edge.source)
           const target = byPath.get(edge.target)
-          if (!source || !target) return null
+          if (!source || !target || source === target) return null
           const selected = edge.source === selectedPath || edge.target === selectedPath
+          // Stop at the edge of the target, so the arrowhead is not hidden under it.
+          const length = Math.hypot(target.x - source.x, target.y - source.y) || 1
+          const reach = Math.max(0, (length - target.radius - 3) / length)
           return (
             <line
               key={edge.id}
               x1={source.x}
               y1={source.y}
-              x2={target.x}
-              y2={target.y}
-              className={cn(selected ? 'stroke-primary/70' : 'stroke-muted-foreground/25')}
-              strokeWidth={selected ? 2.4 : 1.4}
+              x2={source.x + (target.x - source.x) * reach}
+              y2={source.y + (target.y - source.y) * reach}
+              className={cn(selected ? 'stroke-primary/70' : 'stroke-muted-foreground/35')}
+              strokeWidth={selected ? 1.75 : 1}
               markerEnd="url(#graph-arrow)"
             />
           )
         })}
-        {nodes.map((node) => {
+        {[...byPath.values()].map((node) => {
           const selected = node.path === selectedPath
-          const radius = Math.min(28, 12 + node.degree * 2)
+          const linked = neighbours.has(node.path)
           return (
             <g
               key={node.path}
-              className="cursor-pointer"
+              className="group cursor-pointer"
               onClick={() => onSelect(node.path)}
               onDoubleClick={() => onOpenConcept(node.path)}
             >
+              <title>{`${node.title} (${node.type})`}</title>
+              <circle cx={node.x} cy={node.y} r={22} fill="transparent" />
               <circle
                 cx={node.x}
                 cy={node.y}
-                r={radius}
+                r={node.radius}
                 className={cn(
-                  selected ? 'fill-primary stroke-primary' : 'fill-card stroke-border',
-                  'transition-colors'
+                  'stroke-background transition-colors',
+                  selected
+                    ? 'fill-primary'
+                    : linked
+                      ? 'fill-primary/60 group-hover:fill-primary/80'
+                      : 'fill-muted-foreground/50 group-hover:fill-muted-foreground'
                 )}
-                strokeWidth={selected ? 4 : 2}
+                strokeWidth={2}
               />
-              <text
-                x={node.x}
-                y={node.y + radius + 15}
-                textAnchor="middle"
-                className={cn(
-                  'fill-foreground text-[13px] font-medium',
-                  selected && 'fill-primary'
-                )}
-              >
-                {truncateLabel(node.title)}
-              </text>
-              <text
-                x={node.x}
-                y={node.y + radius + 29}
-                textAnchor="middle"
-                className="fill-muted-foreground text-[10px]"
-              >
-                {node.type}
-              </text>
+              {(labelAll || selected || linked) && (
+                <text
+                  x={node.x}
+                  y={node.y + node.radius + 15}
+                  textAnchor="middle"
+                  paintOrder="stroke"
+                  strokeWidth={4}
+                  strokeLinejoin="round"
+                  className={cn(
+                    'stroke-background text-xs',
+                    selected || linked ? 'fill-foreground font-medium' : 'fill-muted-foreground'
+                  )}
+                >
+                  {truncateLabel(node.title)}
+                </text>
+              )}
             </g>
           )
         })}
@@ -404,18 +461,14 @@ function buildGraph(
   }
 
   const count = Math.max(visible.length, 1)
-  const centerX = 500
-  const centerY = 300
-  const radiusX = 360
-  const radiusY = 205
   const nodes = visible.map((concept, index) => {
     const angle = (index / count) * Math.PI * 2 - Math.PI / 2
     const isCurrent = concept.path === currentPath
     return {
       ...concept,
       degree: degree.get(concept.path) ?? 0,
-      x: isCurrent ? centerX : centerX + Math.cos(angle) * radiusX,
-      y: isCurrent ? centerY : centerY + Math.sin(angle) * radiusY,
+      x: isCurrent ? 0 : Math.cos(angle),
+      y: isCurrent ? 0 : Math.sin(angle),
     }
   })
 

@@ -8,7 +8,6 @@ import {
 import { isReservedPath } from './okf'
 import { rebuildBundleIndexes } from './vault-index'
 import { appendBundleLog } from './bundle-log'
-import { listFilesRecursive } from './storage'
 import { extractFirstTable, DATASET_TYPE } from './dataset'
 import { generateDefaultDashboard } from './dashboard/generate'
 import { UK_PERSONAL_FINANCE_FILES } from './templates/uk-personal-finance'
@@ -299,7 +298,7 @@ export async function importTemplateFiles(
       'Ingest',
       `Imported ${imported.length} concept${imported.length === 1 ? '' : 's'} from a vault template.`
     )
-    await rebuildBundleIndexes(provider, await listFilesRecursive(provider))
+    await rebuildBundleIndexes(provider, await provider.listTree())
   }
   return { imported, skipped }
 }
