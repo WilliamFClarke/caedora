@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { FakeGitHub, openGitHubVault } from './github'
-import { NEXT_SESSION, TRAINING_LOG_WITH_HISTORY, WORKOUT_FILES } from '../tests/fixtures/workout'
+import { NEXT_SESSION, PROGRAMME, TRAINING_LOG_WITH_HISTORY, WORKOUT_FILES } from '../tests/fixtures/workout'
 
 const LOG = 'health/training-log.md'
 
@@ -116,7 +116,8 @@ test('a workout in progress survives a reload', async ({ page }) => {
   await logSet(page, 'Incline dumbbell press', { kg: '30', reps: '10' }, 1)
   await expect(exercise(page, 'Incline dumbbell press').getByRole('button', { name: /Edit set 1 of Incline dumbbell press/ })).toBeVisible()
 
-  await page.reload()
+  // Load the note without the ?workout link, so the draft comes back from the device alone.
+  await page.goto(page.url().split('?')[0])
   await page.getByRole('button', { name: 'Start workout' }).first().click()
   await expect(tracker(page).getByRole('heading', { name: 'Upper A' })).toBeVisible()
   const press = exercise(page, 'Incline dumbbell press')
@@ -167,9 +168,26 @@ test('shows how long the workout has been going', async ({ page }) => {
   await expect(elapsed).toHaveText(/^1:12:0\d$/)
 
   // The clock keeps counting from the start of the workout after a reload.
-  await page.reload()
+  // Load the note without the ?workout link, so the draft comes back from the device alone.
+  await page.goto(page.url().split('?')[0])
   await page.getByRole('button', { name: 'Start workout' }).first().click()
   await expect(tracker(page).getByRole('timer', { name: 'Workout time' })).toHaveText(/^1:12:\d\d$/)
+})
+
+test('the Finish workout button sits after the last exercise and scrolls with the workout', async ({ page }) => {
+  const github = vault()
+  await openGitHubVault(page, github, 'welcome.md')
+  await startUpperA(page)
+  await page.setViewportSize({ width: 390, height: 700 })
+
+  const finish = tracker(page).getByRole('button', { name: 'Finish workout' })
+  const add = tracker(page).getByLabel('Exercise to add')
+  // It is not pinned to the screen, so it stays out of the way until the end of the list.
+  await expect(finish).not.toBeInViewport()
+  await finish.scrollIntoViewIfNeeded()
+  await expect(finish).toBeInViewport()
+  const [addBox, finishBox] = [await add.boundingBox(), await finish.boundingBox()]
+  expect(finishBox!.y).toBeGreaterThan(addBox!.y)
 })
 
 test('rest alerts can be turned on and stay on', async ({ page, context }) => {
@@ -188,7 +206,8 @@ test('rest alerts can be turned on and stay on', async ({ page, context }) => {
   await logSet(page, 'Incline dumbbell press', { kg: '30', reps: '10' }, 1)
   await expect(tracker(page).getByRole('region', { name: 'Rest timer' })).toBeVisible()
 
-  await page.reload()
+  // Load the note without the ?workout link, so the draft comes back from the device alone.
+  await page.goto(page.url().split('?')[0])
   await page.getByRole('button', { name: 'Start workout' }).first().click()
   const off = tracker(page).getByRole('button', { name: 'Turn off rest alerts' })
   await expect(off).toBeVisible()
@@ -274,4 +293,45 @@ test('a gym workout can include a run, saved to each log', async ({ page }) => {
   expect(github.commits.filter((commit) => commit.path === CONDITIONING).map((commit) => commit.message)).toEqual([
     'Log run on 2026-11-10: 10 min',
   ])
+})
+
+test('a bike warm up in the programme is logged as cardio, with no reps to enter', async ({ page }) => {
+  const github = new FakeGitHub('will', 'health-vault', {
+    'welcome.md': '---\ntype: Note\ntitle: Welcome\ndescription: Start here.\n---\n\n# Welcome\n',
+    ...WORKOUT_FILES,
+    'health/programme.md': PROGRAMME.replace(
+      '| upper-a | 1 |',
+      '| upper-a | 0 | Warm up |  | 1 | 5 min | easy | 60 s | Bike or cross trainer, then a light set of incline press |\n| upper-a | 1 |'
+    ),
+  })
+  await openGitHubVault(page, github, 'welcome.md')
+  await startUpperA(page)
+
+  const warmUp = exercise(page, 'Warm up')
+  await expect(warmUp).toContainText('5 min')
+  await expect(warmUp.getByLabel('Warm up reps', { exact: true })).toHaveCount(0)
+  const form = warmUp.getByRole('form', { name: 'Log a bike session' })
+  await expect(form.getByRole('button', { name: 'Bike', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await form.getByLabel('Bike minutes').fill('5')
+  await form.getByLabel('Bike distance in km').fill('2')
+  await form.getByLabel('Bike level').fill('6')
+  await expect(form).toContainText('Speed 24 km/h')
+  await form.getByRole('button', { name: 'Log bike' }).click()
+
+  await expect(warmUp).toContainText('Bike · 2 km in 5 min · 24 km/h · level 6')
+  await expect(warmUp.getByRole('form')).toHaveCount(0)
+  await expect(tracker(page).getByRole('region', { name: 'Rest timer' })).toContainText('Rest after Warm up')
+  await tracker(page).getByRole('region', { name: 'Rest timer' }).getByRole('button', { name: 'Skip' }).click()
+
+  await logSet(page, 'Incline dumbbell press', { kg: '30', reps: '10' }, 1)
+  await tracker(page).getByRole('button', { name: 'Finish workout' }).click()
+  await tracker(page).getByRole('button', { name: 'Save 1 set and 1 cardio session to your vault' }).click()
+  await expect(tracker(page).getByRole('heading', { name: 'Upper A saved' })).toBeVisible()
+  await expect(tracker(page)).toContainText('1 cardio session added to Conditioning log.')
+
+  expect(logCommits(github).map((commit) => commit.message)).toEqual(['Log Upper A on 2026-11-10: 1 set'])
+  expect(github.commits.filter((commit) => commit.path === CONDITIONING).map((commit) => commit.message)).toEqual([
+    'Log bike on 2026-11-10: 2 km in 5 min',
+  ])
+  expect(github.read(CONDITIONING).replace(/ +/g, ' ')).toContain('| 2026-11-10 | cycle | 5 | | 2 | Bike, level 6. Average speed: 24 km/h. |')
 })
