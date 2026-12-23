@@ -764,7 +764,7 @@
   @media (max-width: 767px) {
     input:not([type="button"]):not([type="checkbox"]):not([type="color"]):not([type="file"]):not([type="image"]):not([type="radio"]):not([type="range"]):not([type="reset"]):not([type="submit"]):not(.caedora-title-input),
     select,
-    textarea,
+    textarea:not(.caedora-title-input),
     [contenteditable="true"] {
       font-size: 16px !important;
     }

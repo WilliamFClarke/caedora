@@ -495,7 +495,7 @@ export function VaultShell({ initialPath }: VaultShellProps) {
   if (status.state !== 'ready' || !provider) {
     return (
       <LoadingState
-        className="h-screen"
+        className="h-dvh"
         title="Opening your vault"
         detail="Fetching your notes from GitHub or your folder."
       />
@@ -505,7 +505,7 @@ export function VaultShell({ initialPath }: VaultShellProps) {
   if (seeding) {
     return (
       <LoadingState
-        className="h-screen"
+        className="h-dvh"
         title="Setting up your vault"
         detail="Writing the welcome concept and OKF index."
       />
@@ -515,7 +515,7 @@ export function VaultShell({ initialPath }: VaultShellProps) {
   if (!entriesLoaded) {
     return (
       <LoadingState
-        className="h-screen"
+        className="h-dvh"
         title="Loading your notes"
         detail="Reading the repository. Large vaults can take a moment."
       />

@@ -68,12 +68,12 @@ export function SearchDialog({ currentPath, open, onOpenChange, conceptCatalog, 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="top-[10dvh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-2xl [&_[cmdk-input]]:pr-8">
+      <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl [&_[cmdk-input]]:pr-8">
         <DialogTitle className="sr-only">Search vault</DialogTitle>
         <DialogDescription className="sr-only">
           Search concept titles, tags and note content.
         </DialogDescription>
-        <Command shouldFilter={false} className="[&_[cmdk-input]]:h-12">
+        <Command shouldFilter={false} className="min-h-0 [&_[cmdk-input]]:h-12 [&_[cmdk-input-wrapper]]:shrink-0">
           <CommandInput
             ref={input}
             value={query}
@@ -81,7 +81,7 @@ export function SearchDialog({ currentPath, open, onOpenChange, conceptCatalog, 
             placeholder="Search notes, #tags or in:folder…"
             aria-label="Search vault"
           />
-          <div className="flex flex-wrap gap-1 border-b px-3 py-2" role="group" aria-label="Filter notes">
+          <div className="flex shrink-0 flex-wrap gap-1 border-b [@media(max-height:420px)]:flex-nowrap [@media(max-height:420px)]:overflow-x-auto [&>button]:shrink-0 px-3 py-2" role="group" aria-label="Filter notes">
             {scopes.filter(scope => scope.id !== 'related' || current).map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
@@ -97,7 +97,7 @@ export function SearchDialog({ currentPath, open, onOpenChange, conceptCatalog, 
               </button>
             ))}
           </div>
-          <CommandList className="max-h-[min(440px,55dvh)]">
+          <CommandList className="min-h-0 max-h-[min(440px,55dvh)] overscroll-contain">
             <CommandEmpty>
               {query.trim() ? 'No matching notes. Try fewer words or a different filter.' :
                 scope === 'related' ? 'Add links or shared tags to connect this note.' :
