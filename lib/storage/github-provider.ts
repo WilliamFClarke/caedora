@@ -28,6 +28,13 @@ function apiHeaders(token: string): HeadersInit {
   }
 }
 
+interface GHTreeItem {
+  path: string
+  type: 'blob' | 'tree' | 'commit'
+  size?: number
+  sha: string
+}
+
 interface GHContent {
   name: string
   path: string
@@ -82,10 +89,25 @@ export class GitHubProvider implements VaultProvider {
   }
 
   async readFile(path: string, options?: ReadFileOptions): Promise<string> {
+    let fresh = options?.fresh ?? false
+    if (options?.version && !fresh) {
+      const known = this.shaCache.get(path)
+      if (known === undefined || known === options.version) {
+        const content = await this.readBlob(options.version)
+        if (content !== null) {
+          this.shaCache.set(path, options.version)
+          return content
+        }
+      } else {
+        // We have read or written another version than the listing reports.
+        // Either could be the newer one, so ask GitHub.
+        fresh = true
+      }
+    }
     const res = await this.gh(`${this.base}/contents/${path.split('/').map(encodeURIComponent).join('/')}`, {
       // GitHub lets browsers cache contents for a minute, which would hide a
       // commit the file listing has already shown us.
-      ...(options?.fresh ? { cache: 'no-store' as const } : {}),
+      ...(fresh ? { cache: 'no-store' as const } : {}),
     })
     if (!res.ok) throw new Error(`GitHub: failed to read ${path} (${res.status})`)
     const data = (await res.json()) as GHContent
@@ -99,6 +121,18 @@ export class GitHubProvider implements VaultProvider {
     }
     this.shaCache.set(path, data.sha)
     return decodeContent(data.content)
+  }
+
+  /**
+   * A blob's SHA names its exact content, so any copy the browser still holds
+   * is right however old it is, and reopening a vault costs no requests for
+   * the notes that have not changed.
+   */
+  private async readBlob(sha: string): Promise<string | null> {
+    const res = await this.gh(`${this.base}/git/blobs/${sha}`, { cache: 'force-cache' })
+    if (!res.ok) return null
+    const blob = (await res.json()) as { content?: string }
+    return blob.content === undefined ? null : decodeContent(blob.content)
   }
 
   async writeFile(path: string, content: string, options?: WriteFileOptions): Promise<void> {
@@ -269,6 +303,43 @@ export class GitHubProvider implements VaultProvider {
     }))
   }
 
+  /**
+   * The whole repository in one request, where walking it folder by folder
+   * takes one per folder. `no-cache` makes the browser revalidate its copy, and
+   * GitHub does not count an unchanged answer against the rate limit.
+   */
+  async listTree(): Promise<FileEntry[]> {
+    const res = await this.gh(`${this.base}/git/trees/HEAD?recursive=1`, { cache: 'no-cache' })
+    // A repository without commits has no tree.
+    if (res.status === 409) return []
+    if (res.status === 404) return this.walkTree()
+    if (!res.ok) throw new Error(`GitHub: failed to list / (${res.status})`)
+    const data = (await res.json()) as { tree: GHTreeItem[]; truncated: boolean }
+    // Past 100,000 entries GitHub cuts the list short.
+    if (data.truncated) return this.walkTree()
+    return data.tree
+      .map((item) => ({
+        path: item.path,
+        name: item.path.slice(item.path.lastIndexOf('/') + 1),
+        type: (item.type === 'tree' ? 'dir' : 'file') as 'file' | 'dir',
+        size: item.size,
+        version: item.sha,
+      }))
+      .sort((a, b) => depth(a.path) - depth(b.path))
+  }
+
+  private async walkTree(): Promise<FileEntry[]> {
+    const out: FileEntry[] = []
+    const queue = ['']
+    while (queue.length > 0) {
+      for (const entry of await this.listFiles(queue.shift()!)) {
+        out.push(entry)
+        if (entry.type === 'dir') queue.push(entry.path)
+      }
+    }
+    return out
+  }
+
   /** GitHub: each writeFile is already a commit — no-op here. */
   async commit(): Promise<string> {
     return ''
@@ -349,6 +420,10 @@ function decodeContent(base64: string): string {
   const binary = atob(base64.replace(/\n/g, ''))
   const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0))
   return new TextDecoder('utf-8').decode(bytes)
+}
+
+function depth(path: string): number {
+  return path.split('/').length
 }
 
 function delay(ms: number): Promise<void> {

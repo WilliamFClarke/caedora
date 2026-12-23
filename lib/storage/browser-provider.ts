@@ -1,38 +1,17 @@
-import { openDB, type IDBPDatabase } from 'idb'
+import type { IDBPDatabase } from 'idb'
 import { buildDiffResult } from '../diff'
+import {
+  BUNDLES_STORE,
+  COMMITS_STORE,
+  FILES_STORE,
+  openBrowserBundleDB,
+  type BrowserBundleRecord,
+  type BrowserCommitRecord,
+  type BrowserFileRecord,
+} from './browser-db'
 import { assertValidOkfDocument, isMarkdownPath } from '../okf'
 import { createZip } from '../zip'
 import type { CommitEntry, DiffResult, FileEntry, VaultProvider } from '../types'
-
-const DB_NAME = 'caedora-browser-bundles'
-const DB_VERSION = 2
-const BUNDLES_STORE = 'bundles'
-const FILES_STORE = 'files'
-const COMMITS_STORE = 'commits'
-
-export interface BrowserBundleRecord {
-  bundleId: string
-  name: string
-  updatedAt: number
-}
-
-interface BrowserFileRecord {
-  key: string
-  bundleId: string
-  path: string
-  content: string
-  size: number
-  lastModified: number
-}
-
-interface BrowserCommitRecord {
-  key: string
-  bundleId: string
-  oid: string
-  message: string
-  paths: string[]
-  timestamp: number
-}
 
 export class BrowserBundleProvider implements VaultProvider {
   readonly type = 'browser' as const
@@ -109,6 +88,11 @@ export class BrowserBundleProvider implements VaultProvider {
     }
 
     return [...out.values()].sort((a, b) => a.path.localeCompare(b.path))
+  }
+
+  /** listFiles already returns every level. */
+  listTree(): Promise<FileEntry[]> {
+    return this.listFiles()
   }
 
   async renamePath(from: string, to: string): Promise<void> {
@@ -264,60 +248,6 @@ async function readBundleFiles(bundleId: string): Promise<BrowserFileRecord[]> {
   return (await db.getAll(FILES_STORE) as BrowserFileRecord[])
     .filter((file) => file.bundleId === bundleId)
     .sort((a, b) => a.path.localeCompare(b.path))
-}
-
-export async function listBrowserBundles(): Promise<BrowserBundleRecord[]> {
-  const db = await openBrowserBundleDB()
-  const saved = (await db.getAll(BUNDLES_STORE) as BrowserBundleRecord[])
-    .filter((bundle) => bundle.bundleId)
-  const byId = new Map(saved.map((bundle) => [bundle.bundleId, bundle]))
-
-  const files = await db.getAll(FILES_STORE) as BrowserFileRecord[]
-  for (const file of files) {
-    if (byId.has(file.bundleId)) continue
-    byId.set(file.bundleId, {
-      bundleId: file.bundleId,
-      name: `Recovered browser vault ${file.bundleId.slice(0, 8)}`,
-      updatedAt: file.lastModified,
-    })
-  }
-
-  return [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt)
-}
-
-export async function deleteBrowserBundle(bundleId: string): Promise<void> {
-  const db = await openBrowserBundleDB()
-  await db.delete(BUNDLES_STORE, bundleId)
-
-  const files = await db.getAll(FILES_STORE) as BrowserFileRecord[]
-  const fileTx = db.transaction(FILES_STORE, 'readwrite')
-  for (const file of files) {
-    if (file.bundleId === bundleId) await fileTx.store.delete(file.key)
-  }
-  await fileTx.done
-
-  const commits = await db.getAll(COMMITS_STORE) as BrowserCommitRecord[]
-  const commitTx = db.transaction(COMMITS_STORE, 'readwrite')
-  for (const commit of commits) {
-    if (commit.bundleId === bundleId) await commitTx.store.delete(commit.key)
-  }
-  await commitTx.done
-}
-
-async function openBrowserBundleDB(): Promise<IDBPDatabase> {
-  return openDB(DB_NAME, DB_VERSION, {
-    upgrade(db) {
-      if (!db.objectStoreNames.contains(BUNDLES_STORE)) {
-        db.createObjectStore(BUNDLES_STORE, { keyPath: 'bundleId' })
-      }
-      if (!db.objectStoreNames.contains(FILES_STORE)) {
-        db.createObjectStore(FILES_STORE, { keyPath: 'key' })
-      }
-      if (!db.objectStoreNames.contains(COMMITS_STORE)) {
-        db.createObjectStore(COMMITS_STORE, { keyPath: 'key' })
-      }
-    },
-  })
 }
 
 function fileEntry(file: BrowserFileRecord): FileEntry {

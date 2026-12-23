@@ -1,4 +1,3 @@
-import * as git from 'isomorphic-git'
 import { createFsAdapter } from './fs-adapter'
 import { buildDiffResult } from '../diff'
 import { assertValidOkfDocument, isMarkdownPath } from '../okf'
@@ -6,6 +5,9 @@ import type { VaultProvider, FileEntry, CommitEntry, DiffResult } from '../types
 
 const GIT_AUTHOR = { name: 'caedora', email: 'local@caedora' }
 const DIR = '/'
+
+/** Only folder vaults need git, and it is the largest library in the app. */
+const loadGit = () => import('isomorphic-git')
 
 export class LocalGitProvider implements VaultProvider {
   readonly type = 'local' as const
@@ -24,6 +26,7 @@ export class LocalGitProvider implements VaultProvider {
 
   /** Call after construction to ensure the directory is a git repo. */
   async init(): Promise<void> {
+    const git = await loadGit()
     try {
       // Check if .git exists already
       await this.fs.promises.stat('/.git')
@@ -52,6 +55,7 @@ export class LocalGitProvider implements VaultProvider {
   }
 
   async renamePath(from: string, to: string): Promise<void> {
+    const git = await loadGit()
     const stat = await this.fs.promises.stat(`/${from}`)
     if (stat.isDirectory()) {
       const files: FileEntry[] = []
@@ -77,6 +81,7 @@ export class LocalGitProvider implements VaultProvider {
   }
 
   async deletePath(path: string): Promise<void> {
+    const git = await loadGit()
     let isDir = false
     try {
       const stat = await this.fs.promises.stat(`/${path}`)
@@ -105,6 +110,11 @@ export class LocalGitProvider implements VaultProvider {
     const entries: FileEntry[] = []
     await this._walk(dir, entries)
     return entries
+  }
+
+  /** listFiles already returns every level. */
+  listTree(): Promise<FileEntry[]> {
+    return this.listFiles()
   }
 
   private async _walk(dirPath: string, out: FileEntry[]): Promise<void> {
@@ -139,6 +149,7 @@ export class LocalGitProvider implements VaultProvider {
   }
 
   async commit(message: string, paths: string[]): Promise<string> {
+    const git = await loadGit()
     for (const p of paths) {
       await git.add({ fs: this.fs, dir: DIR, filepath: p })
     }
@@ -146,6 +157,7 @@ export class LocalGitProvider implements VaultProvider {
   }
 
   async log(path?: string, limit = 50): Promise<CommitEntry[]> {
+    const git = await loadGit()
     const entries = await git.log({
       fs: this.fs,
       dir: DIR,
@@ -165,6 +177,7 @@ export class LocalGitProvider implements VaultProvider {
   }
 
   async diff(oid: string, path: string): Promise<DiffResult> {
+    const git = await loadGit()
     let newContent = ''
     let oldContent = ''
 
@@ -196,6 +209,7 @@ export class LocalGitProvider implements VaultProvider {
   }
 
   async currentBranch(): Promise<string> {
+    const git = await loadGit()
     const branch = await git.currentBranch({ fs: this.fs, dir: DIR })
     return branch ?? 'HEAD'
   }

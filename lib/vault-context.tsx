@@ -8,18 +8,7 @@ import {
   useCallback,
   type ReactNode,
 } from 'react'
-import {
-  createProviderFromPersistedState,
-  createProviderFromStoredVault,
-  requestPermissionAndCreate,
-  saveVaultState,
-  setActiveVaultId,
-  LocalGitProvider,
-  GitHubProvider,
-  createGitHubProvider,
-  BrowserBundleProvider,
-} from './storage'
-import { ElectronLocalProvider } from './storage/electron-provider'
+import { loadActiveVault, saveVaultState, setActiveVaultId } from './storage/idb'
 import type { PersistedVaultState, VaultContextValue, VaultProvider, VaultStatus } from './types'
 
 const defaultContext: VaultContextValue = {
@@ -35,6 +24,12 @@ const defaultContext: VaultContextValue = {
   disconnect: () => {},
 }
 
+/**
+ * The providers bring the Markdown and OKF code with them. This context wraps
+ * every page, so they load on demand to keep the landing page light.
+ */
+const loadStorage = () => import('./storage')
+
 const VaultContext = createContext<VaultContextValue>(defaultContext)
 
 export function VaultContextProvider({ children }: { children: ReactNode }) {
@@ -45,6 +40,11 @@ export function VaultContextProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     ;(async () => {
       try {
+        if (!(await loadActiveVault())) {
+          setStatus({ state: 'idle' })
+          return
+        }
+        const { createProviderFromPersistedState } = await loadStorage()
         const { provider: p, needsPermission, folderName } =
           await createProviderFromPersistedState()
         if (p) {
@@ -60,6 +60,10 @@ export function VaultContextProvider({ children }: { children: ReactNode }) {
           state: 'error',
           error: e instanceof Error ? e.message : 'Failed to restore vault',
         })
+      } finally {
+        // Have it ready before a click: folder permission prompts must open
+        // promptly after the click that asks for them.
+        void loadStorage().catch(() => {})
       }
     })()
   }, [])
@@ -76,6 +80,7 @@ export function VaultContextProvider({ children }: { children: ReactNode }) {
     setStatus({ state: 'connecting' })
     try {
       const handle = preselected ?? (await window.showDirectoryPicker({ mode: 'readwrite' }))
+      const { LocalGitProvider } = await loadStorage()
       const p = new LocalGitProvider(handle)
       await p.init()
       await saveVaultState({
@@ -102,6 +107,7 @@ export function VaultContextProvider({ children }: { children: ReactNode }) {
   const connectDesktopLocal = useCallback(async (root: { path: string; name: string }) => {
     setStatus({ state: 'connecting' })
     try {
+      const { ElectronLocalProvider } = await loadStorage()
       const p = new ElectronLocalProvider(root.path, root.name)
       await p.init()
       await saveVaultState({
@@ -134,6 +140,7 @@ export function VaultContextProvider({ children }: { children: ReactNode }) {
           githubRepo: repo,
           lastOpenedAt: Date.now(),
         })
+      const { GitHubProvider } = await loadStorage()
       const p = new GitHubProvider(pat, owner, repo)
       setProvider(p)
       setStatus({ state: 'ready', providerType: 'github' })
@@ -170,6 +177,7 @@ export function VaultContextProvider({ children }: { children: ReactNode }) {
           lastOpenedAt: Date.now(),
         }
         await saveVaultState(state)
+        const { createGitHubProvider } = await loadStorage()
         const p = createGitHubProvider(state)
         setProvider(p)
         setStatus({ state: 'ready', providerType: 'github' })
@@ -188,6 +196,7 @@ export function VaultContextProvider({ children }: { children: ReactNode }) {
   const connectBrowserBundle = useCallback(async (bundle: { id: string; name: string }) => {
     setStatus({ state: 'connecting' })
     try {
+      const { BrowserBundleProvider } = await loadStorage()
       const p = new BrowserBundleProvider(bundle.id, bundle.name)
       await p.init()
       await saveVaultState({
@@ -216,6 +225,7 @@ export function VaultContextProvider({ children }: { children: ReactNode }) {
   const connectToVault = useCallback(async (id: string) => {
     setStatus({ state: 'connecting' })
     try {
+      const { createProviderFromStoredVault } = await loadStorage()
       const { provider: p, needsPermission, folderName } =
         await createProviderFromStoredVault(id)
       if (p) {
@@ -241,6 +251,7 @@ export function VaultContextProvider({ children }: { children: ReactNode }) {
   const grantPermission = useCallback(async () => {
     setStatus({ state: 'connecting' })
     try {
+      const { requestPermissionAndCreate } = await loadStorage()
       const p = await requestPermissionAndCreate()
       if (p) {
         setProvider(p)

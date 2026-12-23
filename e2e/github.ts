@@ -17,6 +17,8 @@ export class FakeGitHub {
   readonly commits: FakeCommit[] = []
   /** When set, any other bearer token gets a 401, as an expired one does. */
   requireToken?: string
+  /** Every request made, as "GET /git/trees/HEAD", for tests that count them. */
+  readonly requests: string[] = []
   private gate?: Promise<void>
 
   /** Holds every response back until the returned function is called, so a test can see the loading state. */
@@ -61,8 +63,13 @@ export class FakeGitHub {
     if (this.requireToken !== undefined && token !== this.requireToken) {
       return route.fulfill({ status: 401, json: { message: 'Bad credentials' } })
     }
+    this.requests.push(`${request.method()} ${url.pathname.slice(base.length)}`)
     if (url.pathname === base) {
       return route.fulfill({ json: { default_branch: 'main' } })
+    }
+    if (url.pathname === `${base}/git/trees/HEAD`) return this.tree(route)
+    if (url.pathname.startsWith(`${base}/git/blobs/`)) {
+      return this.blob(route, url.pathname.slice(`${base}/git/blobs/`.length))
     }
     if (url.pathname === `${base}/commits`) return route.fulfill({ json: [] })
     if (url.pathname === `${base}/contents` || url.pathname.startsWith(`${base}/contents/`)) {
@@ -73,6 +80,28 @@ export class FakeGitHub {
       if (method === 'DELETE') return this.delete(route, path, request.postDataJSON())
     }
     return route.fulfill({ status: 404, json: { message: 'Not Found' } })
+  }
+
+  private tree(route: Route) {
+    if (this.files.size === 0) {
+      return route.fulfill({ status: 409, json: { message: 'Git Repository is empty.' } })
+    }
+    const tree = new Map<string, { path: string; type: string; size?: number; sha: string }>()
+    for (const [path, text] of this.files) {
+      const parts = path.split('/')
+      for (let i = 1; i < parts.length; i++) {
+        const folder = parts.slice(0, i).join('/')
+        tree.set(folder, { path: folder, type: 'tree', sha: sha(folder) })
+      }
+      tree.set(path, { path, type: 'blob', size: Buffer.byteLength(text), sha: sha(text) })
+    }
+    return route.fulfill({ json: { tree: [...tree.values()], truncated: false } })
+  }
+
+  private blob(route: Route, id: string) {
+    const content = [...this.files.values()].find((text) => sha(text) === id)
+    if (content === undefined) return route.fulfill({ status: 404, json: { message: 'Not Found' } })
+    return route.fulfill({ json: { sha: id, content: Buffer.from(content).toString('base64'), encoding: 'base64' } })
   }
 
   private get(route: Route, path: string) {
@@ -130,8 +159,9 @@ export class FakeGitHub {
   }
 }
 
+/** Git's own blob id, as GitHub reports it. */
 function sha(text: string): string {
-  return createHash('sha1').update(text).digest('hex')
+  return createHash('sha1').update(`blob ${Buffer.byteLength(text)}\0${text}`).digest('hex')
 }
 
 /**

@@ -26,9 +26,12 @@ export function Editor({
   documentHeader,
   toolbarActions,
 }: EditorProps) {
+  // The editor takes new content only with a new key or revision, so parsing the
+  // Markdown again as each keystroke comes back round would be wasted.
   const initialContent = useMemo(
     () => mdToTiptap(initialMarkdown) as unknown,
-    [initialMarkdown],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fileKey, contentRevision],
   )
 
   return (

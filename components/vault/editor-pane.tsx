@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { LoadingState } from '@/components/loading-state'
 import { TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Editor } from './editor'
 import dynamic from 'next/dynamic'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { isDatasetFrontmatter } from '@/lib/dataset'
@@ -12,6 +11,7 @@ import { isDashboardFrontmatter } from '@/lib/dashboard/spec'
 import { NoteMeta } from './note-meta'
 import { NoteStatusButton, StatusBar, type NoteStatusProps } from './note-status'
 import { useAutosave } from '@/lib/autosave'
+import { useSettled } from '@/hooks/use-settled'
 import {
   combine,
   emptyFrontmatter,
@@ -30,6 +30,15 @@ import {
 } from '@/lib/okf'
 import type { VaultProvider } from '@/lib/types'
 import { useSettings } from '@/lib/settings-context'
+
+// The shell can draw before the editor arrives; the module is requested at once
+// so it downloads alongside the vault's files rather than after them.
+const loadEditor = () => import('./editor').then((mod) => mod.Editor)
+const Editor = dynamic(loadEditor, {
+  ssr: false,
+  loading: () => <LoadingState className="h-full" title="Loading note" />,
+})
+if (typeof window !== 'undefined') void loadEditor().catch(() => {})
 
 // Loaded on demand so recharts stays out of the editor bundle.
 const DashboardView = dynamic(
@@ -235,12 +244,14 @@ export function EditorPane({
   }, [path, version, checkRemote])
 
   const words = useMemo(() => countWords(liveBody ?? ''), [liveBody])
+  // Finding links parses the whole note, so wait for a pause in the typing.
+  const settledBody = useSettled(liveBody, `${path}:${bodyRevision}`, 300)
   const links = useMemo(
     () =>
-      path && liveBody !== null && !isReservedPath(path)
-        ? extractLinks(liveBody, path)
+      path && settledBody !== null && !isReservedPath(path)
+        ? extractLinks(settledBody, path)
         : [],
-    [liveBody, path]
+    [settledBody, path]
   )
   const backlinks = useMemo(
     () => (path ? backlinksFor(path, conceptCatalog) : []),

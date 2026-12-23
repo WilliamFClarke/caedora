@@ -12,7 +12,7 @@ import { GitHubProvider } from './github-provider'
 import { GitHubAuth, GitHubAuthExpiredError, type GitHubCredentials } from './github-auth'
 import { BrowserBundleProvider } from './browser-provider'
 import { getDesktopApi } from '../desktop'
-import type { VaultProvider, FileEntry, PersistedVaultState } from '../types'
+import type { VaultProvider, PersistedVaultState } from '../types'
 
 export {
   upsertVault,
@@ -197,33 +197,6 @@ export async function createProviderFromStoredVault(id: string): Promise<{
 /** Convenience: mark a vault as used. Equivalent to upsertVault(state). */
 export async function touchVault(state: PersistedVaultState): Promise<void> {
   await upsertVault(state)
-}
-
-/**
- * Recursively list every file and directory in the vault.
- *
- * - Local: one call already returns the full tree.
- * - GitHub: the contents API returns a single directory level; walk subfolders.
- */
-export async function listFilesRecursive(
-  provider: VaultProvider,
-  dir = ''
-): Promise<FileEntry[]> {
-  if (provider.type === 'local' || provider.type === 'browser') {
-    return provider.listFiles(dir)
-  }
-  // GitHub: walk
-  const out: FileEntry[] = []
-  const queue: string[] = [dir]
-  while (queue.length > 0) {
-    const current = queue.shift()!
-    const entries = await provider.listFiles(current)
-    for (const e of entries) {
-      out.push(e)
-      if (e.type === 'dir') queue.push(e.path)
-    }
-  }
-  return out
 }
 
 /**
