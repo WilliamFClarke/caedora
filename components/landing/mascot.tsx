@@ -16,8 +16,15 @@ export function Mascot() {
       stop?.()
       node.hidden = true
       if (motion.matches) return
+      // The poster is already on screen, so let the page finish hydrating first.
+      await new Promise<void>((resolve) => {
+        if ('requestIdleCallback' in window) requestIdleCallback(() => resolve(), { timeout: 1500 })
+        else setTimeout(resolve, 200)
+      })
+      if (disposed || motion.matches) return
       const { fragment } = await import('./mascot-shader')
       if (disposed || motion.matches) return
+      node.width = node.height = Math.min(384, Math.round(node.parentElement!.clientWidth * Math.min(devicePixelRatio, 2)))
       const gl = node.getContext('webgl2', {
         failIfMajorPerformanceCaveat: true,
         alpha: true,
@@ -40,11 +47,18 @@ export function Mascot() {
         }`)
       attach(gl.FRAGMENT_SHADER, fragment)
       gl.linkProgram(program)
+      // Asking for the link status blocks the page, so wait for the driver to say it is done.
+      const parallel = gl.getExtension('KHR_parallel_shader_compile')
+      while (parallel && !disposed && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) && !gl.isContextLost()) {
+        await new Promise(requestAnimationFrame)
+      }
+      if (disposed) return
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
         gl.deleteProgram(program)
         return
       }
       gl.useProgram(program)
+      gl.viewport(0, 0, node.width, node.height)
       gl.uniform1f(gl.getUniformLocation(program, 'size'), node.width)
       const turn = gl.getUniformLocation(program, 'turn')
       const blink = gl.getUniformLocation(program, 'blink')
@@ -97,9 +111,11 @@ export function Mascot() {
   }, [])
 
   return (
-    <div className="mascot relative size-32 sm:size-40" aria-hidden="true">
-      <Image priority src="/caedora-logo.png" alt="" width={160} height={160} className="size-full" />
-      <canvas hidden ref={canvas} width={300} height={300} className="absolute inset-0 size-full" />
+    <div className="mascot relative size-36 sm:size-48" aria-hidden="true">
+      <div className="mascot-head size-full">
+        <Image priority src="/caedora-logo.png" alt="" width={192} height={192} className="size-full" />
+        <canvas hidden ref={canvas} className="absolute inset-0 size-full" />
+      </div>
     </div>
   )
 }
