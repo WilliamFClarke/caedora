@@ -20,6 +20,7 @@
 /build
 /dist/
 /packages/caedora-mcp/dist-test/
+/public/downloads/
 /.desktop-app/
 
 # misc

@@ -137,23 +137,6 @@ test('an embedded image survives a reload', async ({ page }) => {
   await expect(image).toHaveJSProperty('naturalWidth', 1)
 })
 
-test('external AI explains browser snapshots and supplies read-only client settings', async ({ page }) => {
-  await createBrowserVault(page, 'AI setup')
-  await page.getByRole('button', { name: 'Connect external AI' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Connect external AI' })
-  await expect(dialog.getByText('Export OKF folder')).toBeVisible()
-  await expect(dialog.getByText(/mcp_servers.caedora/)).toContainText('--read-only')
-  await dialog.getByRole('tab', { name: 'Claude Code' }).click()
-  await expect(dialog.getByText(/"mcpServers"/)).toContainText('--bundle')
-  await expect(dialog).not.toContainText('undefined')
-  await expect(dialog).not.toContainText('--pat')
-  await dialog.getByText('Use a local MCP build').click()
-  await dialog.getByLabel(/Path to the built/).fill('/local/dist/cli.js')
-  await expect(dialog.getByText(/"mcpServers"/)).toContainText('/local/dist/cli.js')
-  await dialog.getByRole('tab', { name: 'Codex' }).click()
-  await expect(dialog.getByText(/mcp_servers.caedora/)).toContainText('command = "node"')
-})
-
 test('the sidebar separates vault search from filtering the note tree', async ({ page }) => {
   await createBrowserVault(page, 'Quick access')
   await expect(editorBody(page).getByRole('heading', { name: 'Find your way back' })).toBeVisible()

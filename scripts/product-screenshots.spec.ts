@@ -67,7 +67,7 @@ Compare the [species survey](/species.md) with last spring’s [water temperatur
   await save('templates')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Connect external AI' }).click()
-  await expect(page.getByRole('tab', { name: 'Codex' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'ChatGPT' })).toBeVisible()
   await save('assistant')
   await page.emulateMedia({ colorScheme: 'dark' })
   await openGitHubVault(page, new FakeGitHub('demo', 'fund', {

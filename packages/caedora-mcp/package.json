@@ -1,6 +1,6 @@
 {
   "name": "caedora-mcp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Model Context Protocol server for reading and maintaining Open Knowledge Format bundles.",
   "license": "MPL-2.0",
   "homepage": "https://caedora.app",
@@ -29,7 +29,7 @@
     "build": "tsc",
     "dev": "tsc --watch",
     "prepublishOnly": "npm run build",
-    "test": "tsc -p tsconfig.test.json && node --test dist-test/tools/write.test.js dist-test/tools/datasets.test.js dist-test/tools/integration.test.js",
+    "test": "tsc -p tsconfig.test.json && node --test dist-test/tools/write.test.js dist-test/tools/datasets.test.js dist-test/tools/integration.test.js dist-test/providers/github.test.js dist-test/server.test.js",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

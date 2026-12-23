@@ -61,8 +61,11 @@ The [`caedora-mcp`](./packages/caedora-mcp) workspace shares the root install â€
 ```bash
 npm run build --workspace packages/caedora-mcp   # compile to dist/
 npm run test:unit                                # workspace unit tests
-npm publish --workspace packages/caedora-mcp     # publish to npm (maintainers)
+npm run build:extension                          # pack the Claude Desktop extension
 ```
+
+New versions publish to npm from GitHub Actions, see
+[Releasing caedora-mcp](./docs/releasing.md#releasing-caedora-mcp).
 
 ## Checks
 

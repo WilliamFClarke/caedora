@@ -2,7 +2,7 @@ import { unified } from 'unified'
 import remarkParse from 'remark-parse'
 import { OKF_VERSION, lastChanged, parseFrontmatter, type Frontmatter } from './frontmatter.js'
 import { titleFromPath } from './conventions.js'
-import { listFilesRecursive, type FileEntry, type VaultProvider } from '../providers/types.js'
+import { listFilesRecursive, readFiles, type FileEntry, type VaultProvider } from '../providers/types.js'
 import { describeDatasetIssue, isDatasetFrontmatter, validateDatasetDocument } from './dataset.js'
 
 export { OKF_VERSION }
@@ -73,6 +73,11 @@ export function isConceptPath(path: string): boolean {
 
 export function conceptId(path: string): string {
   return cleanPath(path).replace(/\.md$/i, '')
+}
+
+/** Files under a dot folder, such as .github, belong to other tools and are not part of the bundle. */
+export function isInDotFolder(path: string): boolean {
+  return path.split('/').slice(0, -1).some((part) => part.startsWith('.'))
 }
 
 export function parseConcept(path: string, raw: string): OkfConcept {
@@ -311,7 +316,8 @@ export async function validateBundle(
   entries?: FileEntry[]
 ): Promise<OkfBundleReport> {
   const all = entries ?? (await listFilesRecursive(provider))
-  const files = all.filter((entry) => entry.type === 'file' && isMarkdownPath(entry.path))
+  const files = all.filter((entry) => entry.type === 'file' && isMarkdownPath(entry.path) && !isInDotFolder(entry.path))
+  const texts = await readFiles(provider, files.map((entry) => entry.path))
   const pathSet = new Set(files.map((entry) => cleanPath(entry.path)))
   const issues: OkfIssue[] = []
   let concepts = 0
@@ -320,8 +326,8 @@ export async function validateBundle(
   let links = 0
   let brokenLinks = 0
 
-  for (const entry of files) {
-    const raw = await provider.readFile(entry.path).catch(() => '')
+  for (const [index, entry] of files.entries()) {
+    const raw = texts[index] ?? ''
     const filename = basename(entry.path).toLowerCase()
     issues.push(...validateDocument(entry.path, raw))
     if (filename === INDEX_FILENAME) {
@@ -414,8 +420,9 @@ export type IndexEntry = Pick<ReturnType<typeof summarizeConcept>, 'path' | 'tit
 
 /** Rebuild every hierarchical index.md required for progressive disclosure. */
 export async function rebuildIndexes(provider: VaultProvider, entries?: FileEntry[], catalog?: IndexEntry[]) {
-  const all = entries ?? (await listFilesRecursive(provider))
-  const concepts = catalog ?? await mapConceptFiles(provider, all,
+  const all = (entries ?? (await listFilesRecursive(provider)))
+    .filter((entry) => !isInDotFolder(entry.type === 'dir' ? `${entry.path}/` : entry.path))
+  const concepts = catalog?.filter((concept) => !isInDotFolder(concept.path)) ?? await mapConceptFiles(provider, all,
     (path, parsed) => summarizeConcept(path, parsed, false))
   const directories = collectDirectories(all, concepts.map((item) => item.path))
   const changed: string[] = []

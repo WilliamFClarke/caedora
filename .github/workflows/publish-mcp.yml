@@ -1,0 +1,42 @@
+name: Publish caedora-mcp
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [packages/caedora-mcp/package.json]
+
+permissions:
+  contents: read
+  # Lets npm confirm the package came from this workflow, instead of a token.
+  id-token: write
+
+concurrency:
+  group: publish-mcp
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+      - name: Check whether npm has this version
+        id: npm
+        run: |
+          version=$(node -p "require('./packages/caedora-mcp/package.json').version")
+          if [ "$(npm view "caedora-mcp@$version" version 2>/dev/null)" = "$version" ]; then
+            echo "caedora-mcp $version is already published."
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install, test and publish
+        if: steps.npm.outputs.publish == 'true'
+        run: |
+          npm ci --ignore-scripts
+          npm test --workspace packages/caedora-mcp
+          npm publish --workspace packages/caedora-mcp

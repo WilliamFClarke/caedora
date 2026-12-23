@@ -661,7 +661,7 @@ export function AppSidebar({
         </div>
       </SidebarFooter>
       <SidebarRail />
-      <ConnectAiDialog open={aiOpen} onOpenChange={setAiOpen} provider={provider} />
+      <ConnectAiDialog open={aiOpen} onOpenChange={setAiOpen} provider={provider} onVaultChange={onSync} />
       <SettingsDialog
         open={settingsOpen}
         onOpenChange={(open) => {

@@ -50,3 +50,19 @@ The `Desktop Release` workflow will:
 - `checksums.txt`
 
 Windows releases are unsigned for now, so Windows SmartScreen may warn users.
+
+## Releasing caedora-mcp
+
+The `Publish caedora-mcp` workflow runs when `packages/caedora-mcp/package.json`
+changes on `main` and publishes the version if npm does not have it yet. It uses
+npm trusted publishing, so there is no token to store. Set that up once on
+npmjs.com, in the package's settings under Trusted Publisher, with GitHub
+Actions, `WilliamFClarke/caedora` and the workflow file `publish-mcp.yml`.
+
+To release, change the version in `packages/caedora-mcp/package.json` and
+`packages/caedora-mcp/src/lib/version.ts` together. A test checks that they
+match. The web app's setup steps and the vault check name this version, so
+publish before or at the same time as deploying the site.
+
+`npm run build` also packs the Claude Desktop extension into
+`public/downloads/caedora.mcpb`, which the site serves.

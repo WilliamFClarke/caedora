@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { createConcept, deleteConcept, renameConcept, updateConcept } from './write.js'
+import { createConcept, deleteConcept, renameConcept, updateConcept, MCP_ACTOR } from './write.js'
 import { conceptGraph, conceptsByTag, searchConcepts } from './search.js'
 import { ingestSource, lintBundle } from './operations.js'
 import { parseFrontmatter } from '../lib/frontmatter.js'
@@ -24,7 +24,7 @@ describe('OKF concept writes', () => {
     assert.equal(parsed.frontmatter.title, 'Orders')
     assert.deepEqual(parsed.frontmatter.tags, ['sales', 'revenue'])
     assert.match(provider.files.get('tables/index.md')!, /\[Orders\]\(orders\.md\)/)
-    assert.equal(parsed.frontmatter.generated?.by, 'caedora-mcp/0.2.0')
+    assert.equal(parsed.frontmatter.generated?.by, MCP_ACTOR)
     assert.equal(parsed.frontmatter.timestamp, '')
     assert.match(provider.files.get('index.md')!, /okf_version: "0\.2"/)
     assert.match(provider.files.get('log.md')!, /\*\*Creation\*\*/)

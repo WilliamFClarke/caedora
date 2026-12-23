@@ -75,10 +75,10 @@ class MemoryProvider implements VaultProvider {
 
 test('new vault presets seed conformant starter concepts and generated indexes', async () => {
   const expectedPaths = {
-    default: [WELCOME_PATH, PERSONAL_CONCEPT_PATH],
-    personal: [WELCOME_PATH, PERSONAL_CONCEPT_PATH],
-    work: [WELCOME_PATH, WORK_CONCEPT_PATH],
-    blank: [WELCOME_PATH],
+    default: [WELCOME_PATH, PERSONAL_CONCEPT_PATH, 'AGENTS.md'],
+    personal: [WELCOME_PATH, PERSONAL_CONCEPT_PATH, 'AGENTS.md'],
+    work: [WELCOME_PATH, WORK_CONCEPT_PATH, 'AGENTS.md'],
+    blank: [WELCOME_PATH, 'AGENTS.md'],
   } as const
 
   for (const template of ['default', 'personal', 'work', 'blank'] as const) {
@@ -89,7 +89,7 @@ test('new vault presets seed conformant starter concepts and generated indexes',
     }
 
     const welcome = files.find(([path]) => path === WELCOME_PATH)?.[1] ?? ''
-    const starterPath = expectedPaths[template].find((path) => path !== WELCOME_PATH)
+    const starterPath = expectedPaths[template].find((path) => path !== WELCOME_PATH && path !== 'AGENTS.md')
     if (starterPath) {
       const starter = files.find(([path]) => path === starterPath)?.[1] ?? ''
       expect(extractLinks(parseFrontmatter(welcome).body, WELCOME_PATH)).toEqual(
@@ -105,7 +105,7 @@ test('new vault presets seed conformant starter concepts and generated indexes',
     } else {
       expect(
         extractLinks(parseFrontmatter(welcome).body, WELCOME_PATH)
-          .some((link) => Boolean(link.targetPath))
+          .some((link) => link.targetPath !== null && link.targetPath !== 'AGENTS.md')
       ).toBe(false)
     }
   }
@@ -113,6 +113,7 @@ test('new vault presets seed conformant starter concepts and generated indexes',
   const provider = new MemoryProvider()
   await seedLocalBundle(provider)
   expect([...provider.files.keys()].sort()).toEqual([
+    'AGENTS.md',
     'index.md',
     PERSONAL_CONCEPT_PATH,
     'personal/index.md',
