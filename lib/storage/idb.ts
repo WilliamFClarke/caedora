@@ -31,7 +31,7 @@ import type { PersistedVaultState } from '../types'
 import { DEFAULT_SETTINGS, type AppSettings } from '../settings'
 import type { FolderAppearance } from '../folder-appearance'
 import { NO_HIDDEN_FOLDERS, type HiddenFolders } from '../hidden-folders'
-import { deleteBrowserBundle, listBrowserBundles } from './browser-provider'
+import { deleteBrowserBundle, listBrowserBundles } from './browser-db'
 
 const DB_NAME = 'caedora'
 const DB_VERSION = 4

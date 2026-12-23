@@ -14,7 +14,6 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Editor } from './editor'
 import dynamic from 'next/dynamic'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { isDatasetFrontmatter } from '@/lib/dataset'
@@ -46,6 +45,15 @@ import {
 import type { VaultProvider } from '@/lib/types'
 import { useSettings } from '@/lib/settings-context'
 import { cn } from '@/lib/utils'
+
+// The shell can draw before the editor arrives; the module is requested at once
+// so it downloads alongside the vault's files rather than after them.
+const loadEditor = () => import('./editor').then((mod) => mod.Editor)
+const Editor = dynamic(loadEditor, {
+  ssr: false,
+  loading: () => <LoadingState className="h-full" title="Loading note" />,
+})
+if (typeof window !== 'undefined') void loadEditor().catch(() => {})
 
 // Loaded on demand so recharts stays out of the editor bundle.
 const DashboardView = dynamic(
