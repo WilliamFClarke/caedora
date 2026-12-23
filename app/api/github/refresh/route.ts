@@ -9,18 +9,18 @@ interface GithubRefreshResponse {
 }
 
 export async function POST(request: NextRequest) {
+  const body = await request.json().catch(() => null) as { refreshToken?: string } | null
+  if (typeof body?.refreshToken !== 'string' || !body.refreshToken.trim()) {
+    return noStoreJson({ error: 'Missing refresh token.' }, { status: 400 })
+  }
+
   const clientId = process.env.GITHUB_APP_CLIENT_ID
   const clientSecret = process.env.GITHUB_APP_CLIENT_SECRET
   if (!clientId || !clientSecret) {
-    return NextResponse.json(
+    return noStoreJson(
       { error: 'GitHub App OAuth credentials are not configured.' },
       { status: 500 }
     )
-  }
-
-  const body = await request.json().catch(() => null) as { refreshToken?: string } | null
-  if (!body?.refreshToken) {
-    return noStoreJson({ error: 'Missing refresh token.' }, { status: 400 })
   }
 
   const response = await fetch('https://github.com/login/oauth/access_token', {

@@ -67,12 +67,29 @@ npm publish --workspace packages/caedora-mcp     # publish to npm (maintainers)
 ## Checks
 
 ```bash
-npm run test:unit
+npx playwright install chromium webkit
 npx tsc --noEmit
 npm run lint
-npm run build
+npm run test:unit
 npm run test:e2e
 ```
+
+The end-to-end command builds the standalone production server once and runs
+HTTP contract tests, Chromium flows and mobile WebKit checks against it.
+Use `npm run test:api` or `npm run test:mobile` for a focused run. The GitHub
+redirect tests use a local client ID and stop before leaving the test server.
+No GitHub account or live vault is required.
+
+Pull requests, pushes to main and desktop release tags share these checks.
+CI retries a failing browser or API test once for diagnosis and fails the
+job if the retry is the only pass. Download the Playwright report from the
+Actions run within 14 days. It includes JUnit results for the Playwright
+suites and traces for failed attempts. MCP results appear in the unit test
+log.
+
+Desktop releases also require packaged smoke tests on Windows, macOS and
+Linux. Only the installer artifacts are downloaded into the release job.
+Web hosting uses a separate Vercel deployment.
 
 ## License
 
