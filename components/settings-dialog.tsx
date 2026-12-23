@@ -212,7 +212,7 @@ function GeneralSettings() {
           </ItemActions>
         </Item>
         <Separator />
-        <Item className="flex-nowrap">
+        <Item className="flex-row items-center justify-between">
           <ItemContent>
             <ItemTitle>Auto-sync</ItemTitle>
             <ItemDescription>
@@ -251,7 +251,7 @@ function GeneralSettings() {
           </ItemActions>
         </Item>
         <Separator />
-        <Item className="flex-nowrap">
+        <Item className="flex-row items-center justify-between">
           <ItemContent>
             <ItemTitle>Search hidden folders</ItemTitle>
             <ItemDescription>
@@ -860,7 +860,7 @@ function AppearanceSettings() {
       {isDesktop && (
         <>
           <Separator />
-          <Item className="flex-nowrap">
+          <Item className="flex-row items-center justify-between">
             <ItemContent>
               <ItemTitle>Desktop transparency</ItemTitle>
               <ItemDescription>

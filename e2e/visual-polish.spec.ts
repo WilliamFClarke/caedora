@@ -32,7 +32,7 @@ test.describe('on a phone', () => {
     await expect(details(page)).toHaveAccessibleName('Note details, saved')
 
     await conceptTitle(page).fill('Shore notes')
-    await expect(details(page)).toHaveAccessibleName('Note details, unsaved')
+    await expect(details(page)).toHaveAccessibleName('Note details, saving')
     await expect(details(page)).toHaveAccessibleName('Note details, saved')
 
     await details(page).click()
