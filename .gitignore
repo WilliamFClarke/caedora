@@ -8,6 +8,7 @@
 # testing
 /coverage
 /playwright-report
+/reports
 /test-results
 /blob-report
 

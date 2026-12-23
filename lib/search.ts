@@ -1,3 +1,4 @@
+import { relatedNotes } from '@/packages/caedora-mcp/src/lib/related'
 import type { OkfConceptSummary } from './okf'
 
 export interface SearchQuery {
@@ -16,6 +17,7 @@ export interface SearchResult {
   concept: OkfConceptSummary
   score: number
   snippet: SearchSnippet | null
+  reason?: string
 }
 
 const SNIPPET_CONTEXT = 48
@@ -41,32 +43,63 @@ export function isEmptyQuery(query: SearchQuery): boolean {
   return query.terms.length === 0 && query.tags.length === 0 && !query.folder
 }
 
+export type SearchScope = 'all' | 'stale' | 'unlinked' | 'draft' | 'related'
+
+/** A self-link or a missing destination does not connect two notes. */
+function connectedPaths(catalog: Record<string, OkfConceptSummary>) {
+  const connected = new Set<string>()
+  for (const source of Object.values(catalog)) {
+    for (const { targetPath } of source.links) {
+      if (targetPath && targetPath !== source.path && Object.hasOwn(catalog, targetPath)) {
+        connected.add(source.path)
+        connected.add(targetPath)
+      }
+    }
+  }
+  return connected
+}
+
 export function searchConcepts(
   catalog: Record<string, OkfConceptSummary>,
   input: string,
-  limit = 50
+  limit = 50,
+  scope: SearchScope = 'all',
+  currentPath?: string | null
 ): SearchResult[] {
   const query = parseSearchQuery(input)
-  if (isEmptyQuery(query)) return []
-
+  const empty = isEmptyQuery(query)
+  if (empty && scope === 'all') return []
+  if (scope === 'related') {
+    const source = currentPath && catalog[currentPath]
+    if (!source) return []
+    return relatedNotes(source, Object.values(catalog))
+      .filter(({ concept }) => empty || scoreConcept(concept, query) !== null)
+      .slice(0, limit)
+      .map(hit => ({ ...hit, snippet: buildSnippet(hit.concept.body, query.terms) }))
+  }
+  const connected = scope === 'unlinked' ? connectedPaths(catalog) : null
   const results: SearchResult[] = []
   for (const concept of Object.values(catalog)) {
-    const result = scoreConcept(concept, query)
-    if (result) results.push(result)
+    if (scope === 'stale' && !concept.stale) continue
+    if (scope === 'draft' && concept.status !== 'draft') continue
+    if (connected?.has(concept.path)) continue
+    const score = empty ? 1 : scoreConcept(concept, query)
+    if (score !== null) results.push({ concept, score, snippet: null })
   }
 
-  return results
+  const top = results
     .sort((a, b) => b.score - a.score || a.concept.title.localeCompare(b.concept.title))
     .slice(0, limit)
+  for (const result of top) result.snippet = buildSnippet(result.concept.body, query.terms)
+  return top
 }
 
 /** True when the concept matches every term, tag and folder filter. */
-export function conceptMatches(concept: OkfConceptSummary, input: string): boolean {
-  const query = parseSearchQuery(input)
+export function conceptMatches(concept: OkfConceptSummary, query: SearchQuery): boolean {
   return !isEmptyQuery(query) && scoreConcept(concept, query) !== null
 }
 
-function scoreConcept(concept: OkfConceptSummary, query: SearchQuery): SearchResult | null {
+function scoreConcept(concept: OkfConceptSummary, query: SearchQuery): number | null {
   const path = concept.path.toLowerCase()
   if (query.folder && !path.startsWith(`${query.folder}/`)) return null
 
@@ -75,12 +108,13 @@ function scoreConcept(concept: OkfConceptSummary, query: SearchQuery): SearchRes
     return null
   }
 
+  if (!query.terms.length) return 1
   const title = concept.title.toLowerCase()
   const description = concept.description.toLowerCase()
   const type = concept.type.toLowerCase()
   const body = concept.body.toLowerCase()
 
-  let score = query.terms.length === 0 ? 1 : 0
+  let score = 0
   for (const term of query.terms) {
     let termScore = 0
     if (title.includes(term)) termScore += title.startsWith(term) ? 12 : 8
@@ -88,19 +122,20 @@ function scoreConcept(concept: OkfConceptSummary, query: SearchQuery): SearchRes
     if (description.includes(term)) termScore += 4
     if (type.includes(term)) termScore += 2
     if (tags.some((tag) => tag.includes(term))) termScore += 4
-    if (body.includes(term)) termScore += 1 + Math.min(countOccurrences(body, term), 5) * 0.2
+    const occurrences = countOccurrences(body, term)
+    if (occurrences) termScore += 1 + occurrences * 0.2
     if (termScore === 0) return null
     score += termScore
   }
 
-  return { concept, score, snippet: buildSnippet(concept.body, query.terms) }
+  return score
 }
 
 function countOccurrences(haystack: string, needle: string): number {
   let count = 0
   let index = haystack.indexOf(needle)
   while (index !== -1) {
-    count++
+    if (++count === 5) break
     index = haystack.indexOf(needle, index + needle.length)
   }
   return count

@@ -1,7 +1,8 @@
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import type { VaultProvider } from './providers/types.js'
-import { rebuildIndexes } from './lib/okf.js'
+import { relatedNotes } from './lib/related.js'
+import { buildConceptCatalog, rebuildIndexes } from './lib/okf.js'
 import {
   grepConcepts,
   grepConceptsSchema,
@@ -85,8 +86,9 @@ export function buildServer({ provider, readOnly = false }: BuildServerOptions):
   )
   server.tool(
     'search_concepts',
-    'Ranked search across concept metadata and Markdown bodies, with type and tag filters.',
+    'Start here for ranked evidence. Use mode all for keywords, empty query for filters only. Cite paths and check stale, status and trust before relying on a snippet.',
     searchConceptsSchema,
+    { readOnlyHint: true },
     async (args) => textResult(await searchConcepts(provider, args))
   )
   server.tool(
@@ -112,6 +114,21 @@ export function buildServer({ provider, readOnly = false }: BuildServerOptions):
     'List concepts carrying a normalized tag.',
     conceptsByTagSchema,
     async (args) => textResult(await conceptsByTag(provider, args))
+  )
+  server.tool(
+    'related_concepts',
+    'Find linked notes, backlinks and shared tags for a known concept. Returns reasons and paths without bodies.',
+    { ...readConceptSchema, limit: z.number().int().min(1).max(25).default(8) },
+    { readOnlyHint: true },
+    async ({ path, limit }) => {
+      const notes = await buildConceptCatalog(provider)
+      const source = notes.find(note => note.path === path)
+      if (!source) throw new Error('Unknown concept: ' + path)
+      return textResult(relatedNotes(source, notes).slice(0, limit).map(({ concept, reason }) => ({
+        path: concept.path, title: concept.title, reason,
+        stale: concept.stale, trust: concept.trust, status: concept.status,
+      })))
+    }
   )
   server.tool(
     'concept_graph',
@@ -160,12 +177,12 @@ export function buildServer({ provider, readOnly = false }: BuildServerOptions):
     }),
     {
       title: 'Agent instructions',
-      description: 'The vault root and folder AGENTS.md files.',
+      description: 'The vault root and folder AGENTS.md and CLAUDE.md files.',
       mimeType: 'text/markdown',
     },
     async (uri, { path }) => {
       const file = String(path)
-      if (!isAgentsPath(file)) throw new Error(`${file} is not an AGENTS.md file.`)
+      if (!isAgentsPath(file)) throw new Error(`${file} is not an instruction file.`)
       return { contents: [{ uri: uri.href, mimeType: 'text/markdown', text: await provider.readFile(file) }] }
     }
   )
@@ -173,7 +190,7 @@ export function buildServer({ provider, readOnly = false }: BuildServerOptions):
     'agent_instructions',
     {
       title: 'Agent instructions',
-      description: 'The root AGENTS.md and every folder AGENTS.md that applies to a path, root first.',
+      description: 'Applicable AGENTS.md and CLAUDE.md files, root first. Review before using.',
       argsSchema: agentInstructionsSchema,
     },
     async ({ path }) => {
@@ -227,7 +244,7 @@ export function buildServer({ provider, readOnly = false }: BuildServerOptions):
     )
     server.tool(
       'delete_concept',
-      'Delete a concept or concept directory while protecting reserved OKF documents.',
+      'Delete a single non-reserved Markdown concept.',
       deleteConceptSchema,
       async (args) => textResult(await deleteConcept(provider, args))
     )
@@ -256,7 +273,7 @@ export function buildServer({ provider, readOnly = false }: BuildServerOptions):
 
 function textResult(payload: unknown) {
   return {
-    content: [{ type: 'text' as const, text: JSON.stringify(payload, null, 2) }],
+    content: [{ type: 'text' as const, text: JSON.stringify(payload) }],
   }
 }
 

@@ -101,25 +101,35 @@ export function NoteMeta({
 
   return (
     <section
-      className="mx-auto w-full max-w-[90ch] px-4 pt-8 pb-0 sm:px-8 sm:pt-16"
+      className="mx-auto w-full max-w-[90ch] px-4 pt-8 pb-0 sm:px-8 sm:pt-10"
       onClick={(event) => event.stopPropagation()}
     >
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
-          <input
-            aria-label="Concept title"
-            value={metadata.title}
-            onChange={(event) => update({ title: event.target.value })}
-            placeholder={fallbackTitle || 'Untitled'}
-            className="caedora-title-input text-foreground placeholder:text-muted-foreground/55 m-0 h-auto w-full border-0 bg-transparent p-0 font-sans text-3xl leading-[1.2] font-bold tracking-normal outline-none sm:text-[2.5rem]"
-          />
+          <div className="grid min-w-0 grid-cols-1 font-sans text-2xl leading-[1.2] font-bold tracking-normal sm:text-[2.5rem]">
+            {/* Mirror the text so the field also grows in browsers without field-sizing. */}
+            <span aria-hidden className="invisible col-start-1 row-start-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {metadata.title || fallbackTitle || 'Untitled'}
+            </span>
+            <textarea
+              rows={1}
+              aria-label="Concept title"
+              value={metadata.title}
+              onChange={(event) => update({ title: event.target.value.replace(/[\r\n]+/g, ' ') })}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault()
+              }}
+              placeholder={fallbackTitle || 'Untitled'}
+              className="caedora-title-input text-foreground placeholder:text-muted-foreground/55 col-start-1 row-start-1 m-0 h-full w-full min-w-0 resize-none overflow-hidden border-0 bg-transparent p-0 outline-none [overflow-wrap:anywhere]"
+            />
+          </div>
           <textarea
             aria-label="Concept description"
             value={metadata.description}
             onChange={(event) => update({ description: event.target.value })}
             placeholder="One sentence that helps people and agents decide whether to open this concept."
             rows={2}
-            className="text-muted-foreground mt-4 min-h-8 w-full resize-none bg-transparent p-0 text-base leading-relaxed outline-none"
+            className="text-muted-foreground mt-2 block min-h-7 max-h-40 w-full resize-none [field-sizing:content] bg-transparent p-0 text-base leading-relaxed outline-none"
           />
           <div className="mt-3">
             <TagEditor tags={metadata.tags} onChange={(tags) => update({ tags })} />
@@ -139,7 +149,7 @@ export function NoteMeta({
             type="button"
             onClick={() => setExpanded((value) => !value)}
             aria-expanded={expanded}
-            className="text-muted-foreground hover:text-foreground mt-3 flex h-7 items-center gap-1 text-xs"
+            className="text-muted-foreground hover:text-foreground mt-2 flex h-7 items-center gap-1 text-xs"
           >
             Details
             <ChevronDown className={cn('size-3 transition-transform', expanded && 'rotate-180')} />
@@ -160,14 +170,15 @@ export function NoteMeta({
       </div>
 
       <div
+        inert={!expanded}
         className={cn(
           'grid overflow-hidden transition-[grid-template-rows,opacity,transform] duration-200 ease-out',
           expanded ? 'grid-rows-[1fr] opacity-100 translate-y-0' : 'grid-rows-[0fr] opacity-0 -translate-y-1'
         )}
       >
         <div className="min-h-0 overflow-hidden">
-        <div className="mt-3 grid gap-3 border-t pt-3 md:grid-cols-2">
-          <div className="grid gap-1.5">
+        <div className="mt-3 grid grid-cols-1 gap-3 border-t pt-3 md:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-1 gap-1.5">
             <Label htmlFor="concept-type">Concept type</Label>
             <Input
               id="concept-type"
@@ -178,7 +189,7 @@ export function NoteMeta({
               className="font-mono text-xs"
             />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid min-w-0 grid-cols-1 gap-1.5">
             <Label htmlFor="concept-status">Status</Label>
             <select
               id="concept-status"
@@ -194,7 +205,7 @@ export function NoteMeta({
               {customStatus && <option value={customStatus}>{customStatus}</option>}
             </select>
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid min-w-0 grid-cols-1 gap-1.5">
             <Label htmlFor="concept-generated-at">Last meaningful change</Label>
             <Input
               id="concept-generated-at"
@@ -209,7 +220,7 @@ export function NoteMeta({
               className="font-mono text-xs"
             />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid min-w-0 grid-cols-1 gap-1.5">
             <Label htmlFor="concept-generated-by">Written by</Label>
             <Input
               id="concept-generated-by"
@@ -224,7 +235,7 @@ export function NoteMeta({
               className="font-mono text-xs"
             />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid min-w-0 grid-cols-1 gap-1.5">
             <Label htmlFor="concept-stale-after">Stale after</Label>
             <Input
               id="concept-stale-after"
@@ -234,7 +245,7 @@ export function NoteMeta({
               className="font-mono text-xs"
             />
           </div>
-          <div className="grid gap-1.5 md:col-span-2">
+          <div className="grid min-w-0 grid-cols-1 gap-1.5 md:col-span-2">
             <Label>Trust</Label>
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant={trust === 'unverified' ? 'outline' : 'secondary'} aria-label="Trust tier">
@@ -259,7 +270,7 @@ export function NoteMeta({
               </Button>
             </div>
           </div>
-          <div className="grid gap-1.5 md:col-span-2">
+          <div className="grid min-w-0 grid-cols-1 gap-1.5 md:col-span-2">
             <Label htmlFor="concept-resource">Canonical resource</Label>
             <div className="relative">
               <Input
@@ -283,7 +294,7 @@ export function NoteMeta({
             </div>
           </div>
           {sources.length > 0 && (
-            <div className="grid gap-1.5 md:col-span-2">
+            <div className="grid min-w-0 grid-cols-1 gap-1.5 md:col-span-2">
               <Label>Sources</Label>
               <ul className="grid gap-1 text-xs">
                 {sources.map((source, index) => (
@@ -342,9 +353,9 @@ function SourceLink({
   const internal = external || /\s/.test(resource.trim()) ? null : resolveBundleLink(currentPath, resource)
   const href = external ?? (internal ? `/vault/${internal}` : null)
   const text = label || resource
-  if (!href) return <span className="truncate">{text}</span>
+  if (!href) return <span className="min-w-0 [overflow-wrap:anywhere]">{text}</span>
   return (
-    <a href={href} target="_blank" rel="noreferrer" title={resource} className="truncate underline-offset-2 hover:underline">
+    <a href={href} target="_blank" rel="noreferrer" title={resource} className="min-w-0 [overflow-wrap:anywhere] underline-offset-2 hover:underline">
       {text}
     </a>
   )
@@ -368,7 +379,7 @@ function RelationshipList({
   links: OkfConceptSummary['links']
 }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="grid min-w-0 grid-cols-1 gap-1.5">
       <Label>{title}</Label>
       {links.length === 0 ? (
         <p className="text-muted-foreground text-xs">None yet.</p>
@@ -378,7 +389,7 @@ function RelationshipList({
             const href = link.targetPath ? `/vault/${link.targetPath}` : link.href
             const label = link.label || link.targetId || link.href
             return (
-              <Badge key={`${link.href}-${index}`} variant="outline" asChild>
+              <Badge key={`${link.href}-${index}`} variant="outline" className="max-w-full whitespace-normal [overflow-wrap:anywhere]" asChild>
                 <a
                   href={href}
                   target="_blank"
@@ -422,7 +433,7 @@ function ConceptLinkPicker({
     .slice(0, 6)
 
   return (
-    <div className="grid gap-1.5 md:col-span-2">
+    <div className="grid min-w-0 grid-cols-1 gap-1.5 md:col-span-2">
       <Label htmlFor="concept-link-search">Add concept link</Label>
       <Input
         id="concept-link-search"
@@ -482,14 +493,14 @@ function TagEditor({
       {tags.map((tag) => (
         <span
           key={tag}
-          className="bg-accent text-accent-foreground group/tag inline-flex h-7 items-center gap-1 rounded-md px-2 font-mono text-[11px]"
+          className="bg-accent text-accent-foreground group/tag inline-flex min-h-7 max-w-full [overflow-wrap:anywhere] items-center gap-1 rounded-md px-2 font-mono text-[11px]"
         >
           {tag}
           <button
             type="button"
             onClick={() => onChange(tags.filter((item) => item !== tag))}
             aria-label={`Remove ${tag}`}
-            className="text-muted-foreground hover:text-foreground opacity-0 transition group-hover/tag:opacity-100"
+            className="text-muted-foreground hover:text-foreground grid size-6 place-items-center transition focus-visible:opacity-100 group-hover/tag:opacity-100 [@media(hover:hover)]:opacity-0"
           >
             <X className="size-3" />
           </button>

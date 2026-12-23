@@ -29,12 +29,14 @@ const waitForServer = async () => {
   while (Date.now() < deadline) {
     try {
       const response = await fetch(url)
-      if (response.ok || response.status < 500) {
+      if (response.ok) {
         return
       }
     } catch {
-      await new Promise((resolve) => setTimeout(resolve, 500))
+      // The server may still be binding its port.
     }
+    if (server.exitCode !== null) throw new Error('Standalone server exited before becoming ready')
+    await new Promise((resolve) => setTimeout(resolve, 500))
   }
 
   throw new Error(`Timed out waiting for ${url}`)
@@ -61,6 +63,8 @@ run(npmCommand, ['run', 'web:standalone'])
 const server = spawn(process.execPath, ['.next/standalone/server.js'], {
   env: {
     ...process.env,
+    GITHUB_APP_CLIENT_ID: 'playwright-client',
+    GITHUB_APP_SLUG: 'playwright-app',
     HOSTNAME: '127.0.0.1',
     PORT: port,
   },

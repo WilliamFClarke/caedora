@@ -15,14 +15,16 @@ npm run dev           # Next.js dev server (http://localhost:3000)
 npm run build         # Production build
 npm run lint          # ESLint (next lint)
 npx tsc --noEmit      # Type check (matches CI)
-npm run test:e2e      # Playwright e2e (builds + starts prod server first)
+npm run test:e2e      # Production server, API, Chromium, mobile WebKit
+npm run test:api      # HTTP contracts only
+npm run test:mobile   # Mobile WebKit flows only
 npm run test:unit     # caedora-mcp tests and browserless logic tests in tests/unit
 npm run test:e2e:ui   # Playwright UI mode
 npx playwright test e2e/home.spec.ts          # Run a single spec
 npx playwright test -g "name of test"         # Filter by test name
 ```
 
-CI (`.github/workflows/ci.yml`) runs one job: type check, lint, unit tests, then build and e2e, all inside the official Playwright container (`mcr.microsoft.com/playwright:v1.59.1-noble`) on Chromium only.
+CI (`.github/workflows/ci.yml`) runs one job: type check, lint, unit tests, then build and e2e, all inside the official Playwright container (`mcr.microsoft.com/playwright:v1.59.1-noble`) with Chromium and mobile WebKit. Install both locally with `npx playwright install chromium webkit`. Desktop tags reuse this workflow before packaging.
 
 ## Architecture
 

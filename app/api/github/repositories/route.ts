@@ -3,7 +3,7 @@ import { listAccessibleRepos } from '@/lib/server/github-app-repositories'
 
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null) as { accessToken?: string } | null
-  if (!body?.accessToken) {
+  if (typeof body?.accessToken !== 'string' || !body.accessToken.trim()) {
     return noStoreJson({ error: 'Missing GitHub access token.' }, { status: 400 })
   }
 

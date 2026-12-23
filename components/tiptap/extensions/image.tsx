@@ -34,7 +34,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-import { useImageUpload } from "@/hooks/use-image-upload";
+import { imageTypes, useImageUpload } from "@/hooks/use-image-upload";
 
 export const ImageExtension = Image.extend({
   addAttributes() {
@@ -88,19 +88,16 @@ function TiptapImage(props: NodeViewProps) {
   const [altText, setAltText] = useState(node.attrs.alt || "");
 
   const {
-    previewUrl,
     fileInputRef,
     handleFileChange,
-    handleRemove,
     uploading,
     error,
   } = useImageUpload({
-    onUpload: (imageUrl) => {
+    onUpload: (imageUrl, name) => {
       updateAttributes({
         src: imageUrl,
-        alt: altText || fileInputRef.current?.files?.[0]?.name,
+        alt: altText || name,
       });
-      handleRemove();
       setOpenedMore(false);
     },
   });
@@ -370,7 +367,7 @@ function TiptapImage(props: NodeViewProps) {
                         <input
                           ref={fileInputRef}
                           type="file"
-                          accept="image/*"
+                          accept={imageTypes}
                           onChange={handleFileChange}
                           className="hidden"
                           id="replace-image-upload"

@@ -1,15 +1,4 @@
-import { lastChanged, parseFrontmatter } from './frontmatter'
-import {
-  conceptId,
-  extractLinks,
-  isConceptPath,
-  isStale,
-  lifecycleStatus,
-  trustTier,
-  type LifecycleStatus,
-  type TrustTier,
-  type OkfLink,
-} from '@/packages/caedora-mcp/src/lib/okf'
+import { mapConceptFiles, summarizeConcept } from '@/packages/caedora-mcp/src/lib/okf'
 import { titleFromPath } from '@/packages/caedora-mcp/src/lib/conventions'
 import type { FileEntry, VaultProvider } from './types'
 import { markdownToSearchText } from './search'
@@ -17,59 +6,20 @@ import { markdownToSearchText } from './search'
 export * from '@/packages/caedora-mcp/src/lib/okf'
 export { titleFromPath as deriveTitleFromPath }
 
-export interface OkfConceptSummary {
-  id: string
-  path: string
-  title: string
-  description: string
-  type: string
-  tags: string[]
-  /** generated.at, or the legacy v0.1 timestamp. */
-  lastChanged: string
-  status: LifecycleStatus
-  trust: TrustTier
-  stale: boolean
-  links: OkfLink[]
-  conformant: boolean
+export type OkfConceptSummary = Omit<ReturnType<typeof summarizeConcept>, 'resource'> & {
   /** Concept body flattened to plain text, used for full text search. */
   body: string
 }
 
 export async function loadConceptCatalog(
   provider: VaultProvider,
-  entries: FileEntry[]
+  entries: FileEntry[],
+  onReadError: (path: string) => void = () => {}
 ): Promise<Record<string, OkfConceptSummary>> {
-  const conceptEntries = entries.filter(
-    (entry) => entry.type === 'file' && isConceptPath(entry.path)
-  )
-  const pairs = await Promise.all(
-    conceptEntries.map(async (entry): Promise<[string, OkfConceptSummary]> => {
-      const raw = await provider.readFile(entry.path).catch(() => '')
-      const parsed = parseFrontmatter(raw)
-      const metadata = parsed.frontmatter
-      return [
-        entry.path,
-        {
-          id: conceptId(entry.path),
-          path: entry.path,
-          title: metadata.title || titleFromPath(entry.path),
-          description: metadata.description,
-          type: metadata.type || 'Unknown',
-          tags: metadata.tags,
-          lastChanged: lastChanged(metadata),
-          status: lifecycleStatus(metadata),
-          trust: trustTier(metadata),
-          stale: isStale(metadata),
-          links: parsed.error ? [] : extractLinks(parsed.body, entry.path),
-          conformant:
-            parsed.hasFrontmatter &&
-            !parsed.error &&
-            metadata.type.trim().length > 0,
-          body: markdownToSearchText(parsed.body),
-        },
-      ]
-    })
-  )
+  const pairs = await mapConceptFiles(provider, entries, (path, parsed) => {
+    const summary = summarizeConcept(path, parsed)
+    return [path, { ...summary, body: markdownToSearchText(parsed.body) }] as const
+  }, onReadError)
   return Object.fromEntries(pairs)
 }
 

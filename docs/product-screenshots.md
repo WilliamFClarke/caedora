@@ -1,31 +1,13 @@
-# Product Screenshots
+# Homepage screenshots
 
-The homepage images in `public/landing/` are generated from deterministic demo
-states at `/product-screenshots`.
+Run `npm run screenshots` from the repository root with Playwright Chromium installed.
+The screenshot workflow builds a production server on 127.0.0.1:3200. Set
+`SCREENSHOT_SKIP_BUILD=1` to reuse the current standalone build or
+`SCREENSHOT_BASE_URL` to use an already-running local server.
 
-Run:
+The browser opens fictional research and portfolio vaults using the GitHub
+test double. It drives the actual editor, search, graph, templates, external AI
+setup and dashboard. It saves six high-resolution WebP captures in
+`public/landing/`. Inspect the charts, selected note and graph before committing.
 
-```bash
-npm run screenshots
-```
-
-This starts a local Next.js dev server on `127.0.0.1:3200`, captures each demo
-state with Playwright, and overwrites:
-
-- `public/landing/hero.png`
-- `public/landing/editor.png`
-- `public/landing/templates.png`
-- `public/landing/argus.png`
-- `public/landing/connected.png`
-
-Useful options:
-
-```bash
-SCREENSHOT_PORT=3300 npm run screenshots
-SCREENSHOT_BASE_URL=http://127.0.0.1:3000 npm run screenshots -- --reuse-server
-PLAYWRIGHT_CHANNEL=chrome npm run screenshots
-```
-
-Keep screenshot demo content realistic and OKF-specific: YAML metadata,
-generated indexes, backlinks, and the visual link map should stay visible so
-the product page reflects the current product.
+Never use a personal vault or credentials to generate marketing images.

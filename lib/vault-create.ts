@@ -15,24 +15,35 @@ export { INDEX_PATH, LOG_PATH }
 export const WELCOME_PATH = 'welcome.md'
 export const PERSONAL_CONCEPT_PATH = 'personal/home-base.md'
 export const WORK_CONCEPT_PATH = 'projects/project-brief.md'
-export const EXAMPLE_CONCEPT_PATH = WORK_CONCEPT_PATH
 
 export type BundleTemplate = 'personal' | 'work' | 'blank' | 'default'
 /** @deprecated Internal compatibility alias. New UI should say vault. */
 export type VaultTemplate = BundleTemplate
 
-function welcomeMarkdown(starter?: { title: string; path: string; label: string }) {
+function welcomeMarkdown(starter?: { title: string; path: string }) {
   return combine(
   createConceptFrontmatter('Welcome to Caedora', 'Guide', {
-    description: 'How to use Caedora as an Open Knowledge Format knowledge vault.',
+    description: 'A quick guide to capturing ideas and finding connections.',
     resource: 'https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf',
     tags: ['guide', 'okf'],
   }),
-  `Caedora stores your knowledge as ordinary Markdown files in storage you
-control. Every concept is portable, readable without Caedora, and identified by
-its path.
+  `${starter
+    ? `Open [${starter.title}](/${starter.path}) and write down one thing you want to remember.`
+    : 'Choose New note in the sidebar and write down one thing you want to remember.'}
 
-# The concept format
+## Find your way back
+
+Choose **Search vault** or press **Ctrl+K** (⌘K on Mac). Search for a phrase, a \`#tag\` or a folder like \`in:projects\`.
+
+- **Related** shows links, backlinks and shared tags for the open note.
+- **Unlinked** finds notes you could connect to another idea.
+- **Drafts** and **Overdue** help you revisit unfinished work and notes past their review date.
+
+## How your notes work
+
+Each note is a portable Markdown file. Its path identifies it in the vault.
+
+## The concept format
 
 Every concept starts with YAML frontmatter. The only required field is a
 non-empty \`type\`; the other standard fields make concepts easier for people
@@ -58,7 +69,7 @@ which adds an entry to \`verified\` and shows it as human reviewed.
 Write the durable knowledge in the Markdown body. Link related concepts with
 normal Markdown links such as \`[Related concept](/concepts/example.md)\`.
 
-# Linking concepts
+## Linking concepts
 
 Links are first-class vault structure. Use root-relative Markdown links when
 you connect concepts, for example
@@ -66,7 +77,7 @@ you connect concepts, for example
 and backlinks to draw the link map from the bottom status bar, so clusters,
 orphans, and important hubs stay visible while the vault grows.
 
-# How Caedora maintains the vault
+## How Caedora maintains the vault
 
 - \`index.md\` is generated as the progressive-disclosure map of the vault.
 - Folder \`index.md\` files are also generated, so every folder has a small
@@ -78,31 +89,17 @@ orphans, and important hubs stay visible while the vault grows.
 - Unknown YAML fields are preserved when Caedora rewrites a concept.
 - Generated index files are managed by Caedora and should not be hand-edited.
 
-# Working with agents
+## Working with agents
 
 Ask Argus or an MCP-connected assistant to search before creating, preserve
 source links, add citations for external claims, maintain cross-links, and
 surface contradictions instead of hiding them.
 
-# References
+## References
 
 [Open Knowledge Format specification](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)
 
 [LLM Wiki pattern](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f)
-${starter
-  ? `
-# Your starter concept
-
-This vault started from the ${starter.label} preset. Open
-[${starter.title}](/${starter.path}) to see the first editable concept and how
-links appear in the link map.
-`
-  : `
-# Blank vault
-
-This vault starts with only this guide and generated indexes. Create your first
-concept when you are ready.
-`}
 `
   )
 }
@@ -110,7 +107,6 @@ concept when you are ready.
 export const WELCOME_MARKDOWN = welcomeMarkdown({
   title: 'Home Base',
   path: PERSONAL_CONCEPT_PATH,
-  label: 'personal',
 })
 
 export const PERSONAL_CONCEPT_MARKDOWN = combine(
@@ -178,7 +174,6 @@ export function bundleSeedFiles(template: BundleTemplate): Array<[string, string
       [WELCOME_PATH, welcomeMarkdown({
         title: 'Project Brief',
         path: WORK_CONCEPT_PATH,
-        label: 'work/project',
       })],
       [WORK_CONCEPT_PATH, WORK_CONCEPT_MARKDOWN],
     ]
