@@ -4,6 +4,7 @@ All notable Caedora release changes should be recorded here before tagging.
 
 ## [Unreleased]
 
+- Fixed the glow behind the homepage product tour ending in hard vertical edges on ultrawide screens.
 - Redrew the 3D logo: a smoother porcelain head with proper ears, studio reflections, soft shadows and eyelids that close when it blinks. The still logo in the web app and the link preview image are now drawn from the same model.
 - The homepage now arrives as finished HTML instead of waiting for its scripts, has a menu on phones, and shows product screenshots that match the theme and the screen size.
 - Phones no longer show a status bar along the bottom. A tick at the top right shows whether the note is saved, and tapping it opens the file, branch, length, OKF check and link map in a sheet.

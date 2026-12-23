@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import sharp from 'sharp'
 
 test('landing page renders the main product shell', async ({ page }) => {
   await page.goto('/')
@@ -122,3 +123,29 @@ test('visitors can explore the product and enlarge a screenshot with reduced mot
   await page.keyboard.press('Escape')
   await expect(preview).toBeHidden()
 })
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`the glow behind the product tour fades out smoothly on an ultrawide screen, ${colorScheme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 3440, height: 1300 })
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await page.goto('/')
+    const frame = page.getByRole('button', { name: /Enlarge A map/ })
+    await frame.scrollIntoViewIfNeeded()
+    const box = (await frame.boundingBox())!
+    // A band from the edge of the window to just short of the screenshot, averaged down
+    // each column so that the browser's gradient dithering does not count as a step.
+    const height = 40
+    const band = await page.screenshot({
+      clip: { x: 0, y: Math.round(box.y + box.height / 2), width: Math.floor(box.x) - 40, height },
+    })
+    const { data, info } = await sharp(band).greyscale().raw().toBuffer({ resolveWithObject: true })
+    const columns = Array.from({ length: info.width }, (_, x) => {
+      let sum = 0
+      for (let y = 0; y < height; y++) sum += data[(y * info.width + x) * info.channels]
+      return sum / height
+    })
+    const step = Math.max(...columns.slice(1).map((value, x) => Math.abs(value - columns[x])))
+    // About 1.5 when it fades out, more than 11 when the glow is cut off.
+    expect(step).toBeLessThan(4)
+  })
+}

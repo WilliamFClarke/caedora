@@ -71,9 +71,10 @@
   content: '';
   position: absolute;
   z-index: -1;
-  inset: -8% -18%;
-  background: radial-gradient(ellipse at 32% 45%, #559cff45, transparent 62%),
-              radial-gradient(ellipse at 72% 45%, #9292ff38, transparent 60%);
+  inset: -14% -34%;
+  /* closest-side makes each glow fade out before the edge of this box, which wide screens show. */
+  background: radial-gradient(closest-side at 32% 50%, #559cff4d, #559cff1c 52%, #559cff08 78%, transparent),
+              radial-gradient(closest-side at 68% 50%, #9292ff42, #9292ff18 52%, #9292ff07 78%, transparent);
   pointer-events: none;
 }
 .dark .tour-stage {
